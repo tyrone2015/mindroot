@@ -6,10 +6,12 @@ import type { Plugin, PluginContext } from '../../types'
 import { beginActivity, shortModel } from './activity'
 import { AiSettings } from './AiSettings'
 import { AiStatus } from './AiStatus'
-import { chat, MAP_MAX_TOKENS, parseAiJson, parseItems, parseText, parseTree, type AiConfig, type ChatMessage } from './client'
+import { chat, MAP_MAX_TOKENS, parseAiJson, parseItems, parseText, parseTree, type ChatMessage } from './client'
+import { AI_DEFAULTS } from './config'
+import { AiEditChat } from './AiEditChat'
 import { expandMessages, gapsMessages, generateMessages, MAX_SOURCE_CHARS, rewriteMessages, summarizeMessages } from './prompts'
 
-export const AI_DEFAULTS: AiConfig = { kind: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini', timeoutMs: 60_000 }
+export { AI_DEFAULTS } from './config'
 
 type Task = 'expand' | 'gaps' | 'summarize' | 'rewrite'
 
@@ -114,8 +116,8 @@ export const aiPlugin: Plugin = {
   manifest: {
     id: 'mindroot.ai',
     name: t('AI assistant'),
-    version: '1.1.0',
-    description: t('Make a new map from a topic or a pasted text. Expand an idea, summarize a branch, find gaps, or rewrite text. Works with a model you choose (OpenAI-compatible or Anthropic-compatible). Only the text you give or the selected branch is sent.'),
+    version: '1.2.0',
+    description: t('Make a new map from a topic or a pasted text. Expand an idea, summarize a branch, find gaps, or rewrite text. Works with a model you choose (OpenAI-compatible or Anthropic-compatible). Only the text you give, the selected branch, or (in the AI edit chat) the current map text is sent.'),
     permissions: ['net', 'secrets'],
   },
   activate(ctx) {
@@ -127,6 +129,7 @@ export const aiPlugin: Plugin = {
     ctx.commands.register({ id: 'generate', title: t('AI: New map from a topic or text'), group: t('AI'), run: () => generate(ctx) })
     ctx.newMap.register({ id: 'generate', title: t('Generate with AI'), hint: t('Make a new map from a topic or a pasted text'), icon: <Sparkles size={15} />, run: () => generate(ctx) })
     ctx.status.register({ id: 'working', order: 10, render: () => <AiStatus /> })
+    ctx.inspector.registerTab({ id: 'edit', title: t('AI edit'), render: () => <AiEditChat ctx={ctx} /> })
     ctx.settingsPanel.register({ title: t('AI assistant'), render: () => <AiSettings ctx={ctx} /> })
   },
 }

@@ -31,6 +31,22 @@ Local-first. Your maps are plain files on your disk. Sync them with your own Git
 
 Built with Tauri 2 (Rust), React 19, TypeScript, Vite, Tailwind 4 and Zustand. The installer is small and the app starts fast, because Tauri uses the system web view and not a bundled browser.
 
+## What this fork adds (compared with upstream)
+
+This repository is a fork of [falhad/mindroot](https://github.com/falhad/mindroot) at `eaed20a`. All upstream features remain; on top of them this fork adds:
+
+| Addition | What it does |
+|---|---|
+| **AI edit chat** | In the side panel, **AI edit** is a new tab next to **Node** and **Map**. Describe a change in natural language and the AI applies it directly to the open map as one undo step. Answers show a change summary with **Undo** and **Regenerate** (regenerating replaces the latest edit instead of stacking it); the chat keeps per-map history for the session and reuses the model and API key from Settings → AI assistant. Only the current map text and notes (up to 180 ideas) and up to 16 earlier turns are sent. [docs/ai.md](docs/ai.md) |
+| **Simplified Chinese UI** | Broad 简体中文 localization of the editor, dashboard, settings, task and plugin panels, commands and messages. Choose English or 简体中文 in Settings → General → Language; on first start it follows the system language. Menus, panels and messages switch at once. |
+| **Task progress ring** | Set 25 / 50 / 75 / 100 % or none on a leaf, or cycle it by clicking the badge; a command cycles every selected leaf. A parent's percentage is calculated automatically from the average of its children that have a percentage. Progress is stored in the map file and syncs. |
+| **Task status labels** | Tracked tasks show **Not started / In progress / Done** based on progress. The label is off by default and can be enabled in Settings → Task labels → **Show task status labels**. Ticking Done sets 100 % and setting 100 % ticks Done. |
+| **XMind progress interop** | XMind task markers (`task-quarter`, `task-half`, `task-3quar`, `task-done`) import as progress rings, and progress rings export as XMind task markers. The new XMind export round-trips notes, links and labels. [docs/features.md](docs/features.md) |
+| **Security hardening** | The desktop and web CSP no longer allow remote images; Markdown notes drop remote image/CSS/form/SVG embedding; node image sources are restricted to validated inline images; deep outlines and sync merges are depth-bounded and reject prototype-polluting keys; relay rooms have a byte cap; regression tests cover these paths. [tests/security.test.ts](tests/security.test.ts) |
+| **Fork release pipeline** | The release workflow publishes installers directly instead of leaving a draft, points updater checks at this fork's releases, and documents how to enable Actions on a fork. Updater artifacts stay off for unsigned builds. [docs/releasing.md](docs/releasing.md) |
+
+![AI edit chat: ask for a launch plan, then undo and regenerate an answer](docs/screenshots/ai-edit-demo.gif)
+
 ## Download
 
 Get the installer for your system from the [latest release](https://github.com/falhad/mindroot/releases/latest).
@@ -95,7 +111,7 @@ Persian, Arabic and Hebrew maps mirror the whole layout.
 |---|---|
 | **Git sync** | Keep maps in a private Git repository and in step across computers, with idea-by-idea merging. Restore an old version of a map, or one idea from it. [docs/sync.md](docs/sync.md) |
 | **Live collaboration** | Edit one map together in real time through a small relay server that you run. Presence, and undo that only undoes your own edits. [docs/collab.md](docs/collab.md) |
-| **AI assistant** | Make a whole map from a topic or a pasted text. Expand an idea, find gaps, summarize, rewrite. Use your own key with any OpenAI-compatible or Anthropic-compatible service. [docs/ai.md](docs/ai.md) |
+| **AI assistant** | Make a whole map from a topic or a pasted text. Expand an idea, find gaps, summarize, rewrite — or chat with the AI in the **AI edit** sidebar to change the open map with undo and regenerate. Use your own key with any OpenAI-compatible or Anthropic-compatible service. [docs/ai.md](docs/ai.md) |
 | **Plugins** | Add commands, header chips, settings panels and event listeners. Install from the plugin gallery. [docs/plugins.md](docs/plugins.md) |
 | **Compare** | See the difference between two maps or two versions. |
 | **Quick capture** | A system-wide shortcut (default `Alt+Shift+Space`) puts a thought into your Inbox map. |

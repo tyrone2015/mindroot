@@ -36,6 +36,7 @@ How to use the features added after the first release. Everything works in the d
 | **Presentation** | `F5` shows one idea at a time, `⇧F5` one branch at a time. Arrows, `Space`, `Esc`, `F` for full screen. |
 | **Compare** | ⌘K → "Compare with another map…". Two panes with synced pan and zoom. Added, removed, changed and moved ideas are outlined. |
 | **Map customisation** | Side panel → Map: eight own colours, font, direction (right to left mirrors the whole layout). |
+| **AI edit chat** | Open the side panel (`⌘I`) → **AI edit** next to Node and Map. Describe how to change the map; the AI applies its answer directly as one undo step. Each answer has **Undo** and **Regenerate** (Regenerate replaces the latest answer's edit instead of stacking on it). The conversation stays per map for the session. Needs a key in Settings → AI; the current map text (up to 180 ideas) and your messages are sent to that service. |
 
 ## Library
 

@@ -5,6 +5,7 @@ import * as T from '../core/tree'
 import { normalizeTag, setNodeTags } from '../core/tags'
 import type { MindNode, Relation, ShapeKind } from '../core/types'
 import { openExternal, pickFile, readImage } from '../io/files'
+import { useRegistry } from '../plugins/host'
 import { commit, floatSelection, groupSelection, primary, setConnectFrom, summarizeSelection, useDoc } from '../state/doc'
 import { toast, useUi } from '../state/ui'
 import { BGS, EDGES, LAYOUTS, setBg, setDirection, setEdge, setFont, setLayout, setMapTheme } from './commands'
@@ -29,24 +30,32 @@ const Section = ({ title, children, right }: { title: string; children: ReactNod
 export function Inspector({ onClose }: { onClose: () => void }) {
   const doc = useDoc((s) => s.doc)
   const selection = useDoc((s) => s.selection)
-  const [tab, setTab] = useState<'node' | 'map'>('node')
+  const [tab, setTab] = useState<string>('node')
+  const pluginTabs = useRegistry((s) => s.inspectorTabs)
   if (!doc) return null
   const id = primary()
   const node = id ? doc.nodes[id] : null
-  const active = tab === 'node' && node ? 'node' : 'map'
+  const activePlugin = pluginTabs.find((p) => p.id === tab)
+  const active = tab === 'node' && node ? 'node' : tab === 'map' ? 'map' : activePlugin ? tab : node ? 'node' : 'map'
+  const tabStyle = { flex: 1, minWidth: 0, whiteSpace: 'nowrap' as const, overflow: 'hidden', textOverflow: 'ellipsis' }
 
   return (
     <aside className="glass rise absolute bottom-3 right-3 top-14 z-20 flex w-[min(328px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl" aria-label={t('Inspector')} style={{ background: 'var(--panel)' }}>
       <div className="flex items-center gap-2 border-b border-line p-2">
         <div className="seg flex-1">
-          <button className={active === 'node' ? 'on' : ''} style={{ flex: 1 }} disabled={!node} onClick={() => setTab('node')}>
+          <button className={active === 'node' ? 'on' : ''} style={tabStyle} disabled={!node} onClick={() => setTab('node')}>
             {selection.length > 1 ? t('{count} nodes', { count: selection.length }) : t('Node')}
           </button>
-          <button className={active === 'map' ? 'on' : ''} style={{ flex: 1 }} onClick={() => setTab('map')}>{t('Map')}</button>
+          <button className={active === 'map' ? 'on' : ''} style={tabStyle} onClick={() => setTab('map')}>{t('Map')}</button>
+          {pluginTabs.map((p) => (
+            <button key={p.id} className={active === p.id ? 'on' : ''} style={tabStyle} title={t(p.title)} onClick={() => setTab(p.id)}>{t(p.title)}</button>
+          ))}
         </div>
-        <button className="btn icon" aria-label={t('Close panel')} onClick={onClose}><X size={16} /></button>
+        <button className="btn icon" aria-label={t('Close panel')} onClick={onClose}><X size={17} /></button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">{active === 'node' && node ? <NodePanel node={node} /> : <MapPanel />}</div>
+      <div className={activePlugin ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'min-h-0 flex-1 overflow-y-auto'}>
+        {active === 'node' && node ? <NodePanel node={node} /> : active === 'map' ? <MapPanel /> : activePlugin ? activePlugin.render() : null}
+      </div>
     </aside>
   )
 }

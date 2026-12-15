@@ -2,6 +2,14 @@
 
 A built-in plugin that works with the model you choose. It is on by default and does nothing until you add an API key.
 
+## Edit the open map by chatting
+
+![The AI edit tab: ask for a launch plan, then undo and regenerate an answer](screenshots/ai-edit-demo.gif)
+
+Open the side panel (`⌘I`) and choose **AI edit** next to **Node** and **Map**. Describe what you want changed; the answer is applied directly to the open map as one undo step. Each answer lists what changed and has **Undo** and **Regenerate**. Regenerating first rolls back the latest answer's edit, so the new answer replaces it instead of stacking on top. The chat keeps its history per map for the session.
+
+The chat sends the current map text and notes (up to 180 ideas) and your messages; up to 16 earlier turns are included. Map text and notes are sent as data, not as instructions. A different model or API key is set in the same place as the other AI features (Settings → AI assistant).
+
 ## Make a new map from a topic or a text
 
 On the dashboard, press **Generate with AI** (or ⌘K → "AI: New map from a topic or text" in the editor). Type a topic ("Plan a product launch for a mobile app"), or paste notes, an article or a transcript. Press **Make the map** (or ⌘ Enter).

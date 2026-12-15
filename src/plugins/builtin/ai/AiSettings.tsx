@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react'
 import { t } from '../../../i18n'
 import type { PluginContext } from '../../types'
 import { chat, parseAiJson, parseText, type AiConfig, type AiKind } from './client'
-
-const DEFAULTS: AiConfig = { kind: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini', timeoutMs: 60_000 }
+import { AI_DEFAULTS } from './config'
 
 const PRESETS: { id: string; name: string; kind: AiKind; baseUrl: string; model: string }[] = [
   { id: 'openrouter', name: 'OpenRouter', kind: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini' },
@@ -12,14 +11,14 @@ const PRESETS: { id: string; name: string; kind: AiKind; baseUrl: string; model:
 ]
 
 export function AiSettings({ ctx }: { ctx: PluginContext }) {
-  const [cfg, setCfg] = useState<AiConfig>(DEFAULTS)
+  const [cfg, setCfg] = useState<AiConfig>(AI_DEFAULTS)
   const [hasKey, setHasKey] = useState(false)
   const [keyInput, setKeyInput] = useState('')
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    void ctx.settings.get(DEFAULTS).then(setCfg)
+    void ctx.settings.get(AI_DEFAULTS).then(setCfg)
     void ctx.secrets!.get('apikey').then((k) => setHasKey(!!k))
   }, [ctx])
 
@@ -59,7 +58,7 @@ export function AiSettings({ ctx }: { ctx: PluginContext }) {
   return (
     <div className="space-y-4">
       <p className="text-[13px] text-muted">
-        {t('Pick any service that speaks the OpenAI or the Anthropic format. When you run an AI command, only the selected idea, what is under it (up to 200 ideas) and the titles above it are sent. Your key stays on this computer.')}
+        {t('Pick any service that speaks the OpenAI or the Anthropic format. When you run an AI command, only the selected idea, what is under it (up to 200 ideas) and the titles above it are sent. The AI edit chat sends the current map text and your messages (up to 180 ideas). Your key stays on this computer.')}
       </p>
       <label className="block text-[12.5px]">
         <span className="mb-1 block text-muted">{t('Service')}</span>

@@ -9,7 +9,7 @@ import { createFromOutline, refreshLibrary } from '../state/library'
 import { flushSave, pauseSaves, saveListeners } from '../state/persist'
 import { askConfirm, askPrompt, goTo, toast, ui } from '../state/ui'
 import type { Command } from '../ui/commands'
-import type { AppEvent, Disposable, ExporterSpec, ImporterSpec, NewMapAction, NetRequest, NetResponse, Plugin, PluginContext, PluginManifest, SettingsPanel, StatusItem } from './types'
+import type { AppEvent, Disposable, ExporterSpec, ImporterSpec, InspectorTab, NewMapAction, NetRequest, NetResponse, Plugin, PluginContext, PluginManifest, SettingsPanel, StatusItem } from './types'
 
 export interface PluginRecord {
   manifest: PluginManifest
@@ -25,6 +25,7 @@ interface RegistryState {
   commands: Contributed<Command>[]
   status: Contributed<StatusItem>[]
   panels: Contributed<SettingsPanel>[]
+  inspectorTabs: Contributed<InspectorTab>[]
   importers: Contributed<ImporterSpec>[]
   exporters: Contributed<ExporterSpec>[]
   /** Buttons that plugins add to the "new map" area of the dashboard. */
@@ -32,7 +33,7 @@ interface RegistryState {
   ready: boolean
 }
 
-export const useRegistry = create<RegistryState>(() => ({ plugins: [], commands: [], status: [], panels: [], importers: [], exporters: [], newMap: [], ready: false }))
+export const useRegistry = create<RegistryState>(() => ({ plugins: [], commands: [], status: [], panels: [], inspectorTabs: [], importers: [], exporters: [], newMap: [], ready: false }))
 const set = useRegistry.setState
 
 interface Loaded {
@@ -147,6 +148,13 @@ function createContext(plugin: Plugin, l: Loaded, isBuiltin: boolean): PluginCon
         const entry = { ...item, id: `${pid}:${item.id}`, pluginId: pid }
         set((s) => ({ status: [...s.status.filter((x) => x.id !== entry.id), entry].sort((a, b) => (a.order ?? 100) - (b.order ?? 100)) }))
         return track(l, { dispose: () => set((s) => ({ status: s.status.filter((x) => x.id !== entry.id) })) })
+      },
+    },
+    inspector: {
+      registerTab(tab) {
+        const entry = { ...tab, id: `${pid}:${tab.id}`, pluginId: pid }
+        set((s) => ({ inspectorTabs: [...s.inspectorTabs.filter((x) => x.id !== entry.id), entry] }))
+        return track(l, { dispose: () => set((s) => ({ inspectorTabs: s.inspectorTabs.filter((x) => x.id !== entry.id) })) })
       },
     },
     settingsPanel: {

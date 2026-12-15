@@ -90,6 +90,15 @@ export interface SettingsPanel {
   render(): ReactNode
 }
 
+/** (API 3+) A tab in the editor's side panel, shown next to Node and Map. */
+export interface InspectorTab {
+  /** Unique inside the plugin. */
+  id: string
+  /** English source label; the app translates it with t(). */
+  title: string
+  render(): ReactNode
+}
+
 /** (API 3) One idea of a new map: its text, optional notes, and the ideas under it. */
 export interface OutlineIdea {
   text: string
@@ -150,6 +159,8 @@ export interface PluginContext {
   commands: { register(command: PluginCommand): Disposable }
   status: { register(item: StatusItem): Disposable }
   settingsPanel: { register(panel: SettingsPanel): Disposable }
+  /** Add a tab to the editor's side panel (next to Node and Map). */
+  inspector: { registerTab(tab: InspectorTab): Disposable }
   events: { on(event: AppEvent, handler: (payload?: any) => void | Promise<void>): Disposable }
   ui: {
     toast(text: string, kind?: 'info' | 'error' | 'success'): void
