@@ -5,7 +5,9 @@ Two GitHub Actions workflows live in `.github/workflows/`:
 | Workflow | Runs when | Does |
 |---|---|---|
 | `ci.yml` | every push to `main` and every pull request | type-check, frontend tests (real git), the git-contract check, Rust tests, web build |
-| `release.yml` | you push a tag like `v0.2.0` (or run it by hand) | builds installers for macOS (Apple Silicon + Intel), Windows, Linux and attaches them to a **draft** GitHub release |
+| `release.yml` | you push a tag like `v0.3.1` (or run it by hand) | builds installers for macOS (Apple Silicon + Intel), Windows and Linux and publishes them to a GitHub release |
+
+> On a fork, GitHub disables Actions until you open the **Actions** tab once and press **I understand my workflows, go ahead and enable them**. After that, pushing a tag starts the release automatically; the **Run workflow** button also works before that.
 
 ## Security of the workflows
 
@@ -26,11 +28,10 @@ git push origin main v0.2.0
 
 1. The workflow first checks that the tag equals the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`. If not, it stops and tells you which file is wrong (`node scripts/version.mjs` shows all three).
 2. Four builds run in parallel (about 10 to 15 minutes in total).
-3. Open the repository's **Releases** page. You will find a draft with these files:
+3. Open the repository's **Releases** page. The published release has these files:
    - macOS: `Mindroot_<version>_aarch64.dmg` and `Mindroot_<version>_x64.dmg`
    - Windows: `Mindroot_<version>_x64-setup.exe` and a `.msi`
    - Linux: `.deb`, `.rpm` and `.AppImage`
-4. Check the draft, then press **Publish release**.
 
 To rebuild an existing tag, open **Actions → Release → Run workflow** and enter the tag.
 
@@ -67,7 +68,7 @@ This needs a paid Apple Developer account. Windows signing needs a code-signing 
 
 ## Automatic updates (signed)
 
-Installed apps check for new versions and install them after a signature check. The release workflow builds the update files; the app trusts only files signed with your private key.
+Installed apps check for new versions and install them after a signature check. The release workflow builds the update files; the app trusts only files signed with your private key. In this repository `bundle.createUpdaterArtifacts` is off so unsigned releases build without a signing key; turn it on together with the secrets below when you set up signing.
 
 How it works:
 
