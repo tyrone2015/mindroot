@@ -4,7 +4,7 @@ import { bucketTasks, setTaskDone, todayString, type MapTask, type TaskBuckets }
 import { useDigest } from '../state/digest'
 import { mutate, refreshLibrary, useLibrary } from '../state/library'
 import { openMap } from '../state/links'
-import { goTo, toast } from '../state/ui'
+import { goTo, toast, useUi } from '../state/ui'
 import { StatusSlot } from './StatusSlot'
 import { t } from '../i18n'
 
@@ -24,6 +24,7 @@ export function TasksView() {
   const byMap = useDigest((s) => s.byMap)
   const ready = useDigest((s) => s.ready)
   const loaded = useLibrary((s) => s.loaded)
+  const showTaskStatus = useUi((s) => s.showTaskStatus)
   useEffect(() => {
     void refreshLibrary()
   }, [])
@@ -89,7 +90,9 @@ export function TasksView() {
                           <span className={`block truncate text-[14px] ${task.done ? 'text-muted line-through' : ''}`} dir="auto">{task.text}</span>
                           <span className="block truncate text-[12px] text-muted" dir="auto">{task.mapTitle}{task.checklist ? t(' · {done}/{total} checklist', { done: task.checklist.done, total: task.checklist.total }) : ''}</span>
                         </button>
-                        <TaskStatusChip task={task} />
+                        {showTaskStatus
+                          ? <TaskStatusChip task={task} />
+                          : task.progress !== undefined && <span className="shrink-0 text-[12px] tabular-nums text-muted">{task.progress}%</span>}
                         {task.due && (
                           <span className="flex shrink-0 items-center gap-1 text-[12px] tabular-nums" style={{ color: key === 'overdue' ? 'var(--danger)' : 'var(--muted)' }}>
                             <CalendarClock size={13} /> {task.due}

@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DASH, edgePath, hitRelation, relationPath } from '../core/edges'
 import { hitTest, type LayoutResult } from '../core/layout'
 import { tagFilterState } from '../core/tags'
+import { nodeProgressMap } from '../core/tasks'
 import { attachFloat, moveFloat, subtreeIds, movable, updateRelation } from '../core/tree'
 import type { Box, MapDoc } from '../core/types'
 import { isRtl, makeVisualContext, nodeVisual } from '../core/visual'
@@ -106,10 +107,12 @@ export function Canvas({ doc, layout, onContext }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const view = useView()
   const dark = useUi((s) => s.dark)
+  const showTaskStatus = useUi((s) => s.showTaskStatus)
   const selection = useDoc((s) => s.selection)
   const editingId = useDoc((s) => s.editingId)
   const connectFrom = useDoc((s) => s.connectFrom)
   const search = useSearch()
+  const progressByNode = useMemo(() => nodeProgressMap(doc), [doc])
 
   const boxes = useTweenedBoxes(layout, doc, !editingId)
   const [drag, setDrag] = useState<DragState | null>(null)
@@ -501,6 +504,8 @@ export function Canvas({ doc, layout, onContext }: Props) {
             dropInto={drag?.drop?.kind === 'into' && drag.drop.id === id}
             dragging={!!drag && drag.skip.has(id)}
             connecting={!!connectFrom && connectFrom !== id}
+            progress={progressByNode.get(id)}
+            showStatus={showTaskStatus}
           />
         ))}
         {dropIndicator && <div className="drop-line" style={dropIndicator} />}

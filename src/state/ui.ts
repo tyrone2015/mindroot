@@ -47,6 +47,8 @@ interface UiState {
   settingsOpen: boolean
   /** Tab id in the settings dialog: `general`, `plugins`, or a plugin id. */
   settingsTab: string
+  /** Show the 未开始 / 进行中 / 已完成 chips next to tasks. Off by default. */
+  showTaskStatus: boolean
   /** A node to select when a map finishes loading (set when following a link between maps). */
   pendingSelect: { mapId: string; nodeId: string } | null
   /** The compare view: two versions side by side. */
@@ -72,6 +74,14 @@ function systemDark() {
   return typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches
 }
 
+function readTaskStatusPref(): boolean {
+  try {
+    return localStorage.getItem('mr.taskStatus') === '1'
+  } catch {
+    return false
+  }
+}
+
 export function parseRoute(hash: string): Route {
   const m = /^#\/m\/([A-Za-z0-9_-]+)/.exec(hash)
   if (hash.startsWith('#/tasks')) return { name: 'tasks' }
@@ -94,6 +104,7 @@ export const useUi = create<UiState>(() => ({
   downloadOpen: false,
   settingsOpen: false,
   settingsTab: 'general',
+  showTaskStatus: readTaskStatusPref(),
   pendingSelect: null,
   compare: null,
   comparePicker: false,
@@ -152,6 +163,14 @@ export const ui = {
   setTagFilter: (tagFilter: string[]) => set({ tagFilter }),
   toggleTag: (tag: string) => set((s) => ({ tagFilter: s.tagFilter.includes(tag) ? s.tagFilter.filter((t) => t !== tag) : [...s.tagFilter, tag] })),
   setSettings: (settingsOpen: boolean, settingsTab?: string) => set((s) => ({ settingsOpen, settingsTab: settingsTab ?? s.settingsTab })),
+  setShowTaskStatus: (showTaskStatus: boolean) => {
+    try {
+      localStorage.setItem('mr.taskStatus', showTaskStatus ? '1' : '0')
+    } catch {
+      /* ignore */
+    }
+    set({ showTaskStatus })
+  },
 }
 
 /** Ask the user for text. Resolves with the text, or null when the user cancelled. */

@@ -2,23 +2,35 @@ import { useEffect, useMemo, useState } from 'react'
 import { ArrowUpRight, CalendarClock, Search, X } from 'lucide-react'
 import { backlinksTo, linkStatus } from '../core/links'
 import { orderedIds } from '../core/tree'
-import { effectiveProgress, setProgress, setTaskDone, taskStatusOf } from '../core/tasks'
+import { nodeProgressMap, setProgress, setTaskDone, taskStatusOf } from '../core/tasks'
 import { PROGRESS_STEPS, type MindNode, type NodeProgress } from '../core/types'
 import { store } from '../io/storage'
 import { commit, useDoc } from '../state/doc'
 import { useDigest } from '../state/digest'
+import { useUi } from '../state/ui'
 import { openMap, followMapLink } from '../state/links'
 import { useLibrary } from '../state/library'
 import { t } from '../i18n'
 
 /** Due date and done state of a node. A node with either is listed in the Tasks view. */
 export function TaskFields({ node, ids }: { node: MindNode; ids: string[] }) {
+  const doc = useDoc((s) => s.doc)
+  const showTaskStatus = useUi((s) => s.showTaskStatus)
+  const progressMap = useMemo(() => (doc ? nodeProgressMap(doc) : new Map<string, number | undefined>()), [doc])
+  const auto = node.children.length > 0
   const tracked = node.done !== undefined || !!node.due || node.progress !== undefined
   const set = (fn: (n: MindNode) => void) => commit((d) => { for (const id of ids) if (d.nodes[id]) fn(d.nodes[id]) })
   const step = (p: NodeProgress | undefined) => set((n) => setProgress(n, p))
-  const status = taskStatusOf(node)
-  const progress = effectiveProgress(node)
+  const progress = progressMap.get(node.id)
+  const status = taskStatusOf({ progress })
   const statusLabel = status === 'done' ? t('Done') : status === 'in-progress' ? t('In progress') : t('Not started')
+  const dueField = (
+    <div className="relative">
+      <CalendarClock size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
+      <input type="date" aria-label={t('Due date')} className="field" style={{ paddingLeft: 30 }} value={node.due ?? ''}
+        onChange={(e) => set((n) => { if (e.target.value) n.due = e.target.value; else delete n.due })} />
+    </div>
+  )
   return (
     <div className="space-y-2.5">
       <label className="flex cursor-pointer items-center gap-2 text-[13px]">
@@ -26,11 +38,27 @@ export function TaskFields({ node, ids }: { node: MindNode; ids: string[] }) {
           onChange={(e) => set((n) => { if (e.target.checked) n.done = n.done ?? false; else { delete n.done; delete n.due; delete n.progress } })} />
         {t('Track as task')}
       </label>
-      {tracked && (
+      {auto ? (
+        <>
+          {progress !== undefined && (
+            <div className="flex items-center gap-2 text-[12px]">
+              <span className="text-muted">{t('Parent progress')}</span>
+              {showTaskStatus && <span className="status-chip" data-status={status} data-task-status-detail={node.id}>{statusLabel}</span>}
+              <span className="tabular-nums text-muted">{progress}%</span>
+            </div>
+          )}
+          <p className="text-[12px] text-muted">{t('Calculated automatically from child nodes.')}</p>
+          {tracked && dueField}
+        </>
+      ) : tracked && (
         <>
           <div className="flex items-center gap-2 text-[12px]">
-            <span className="text-muted">{t('Task status')}</span>
-            <span className="status-chip" data-status={status} data-task-status-detail={node.id}>{statusLabel}</span>
+            {showTaskStatus ? (
+              <>
+                <span className="text-muted">{t('Task status')}</span>
+                <span className="status-chip" data-status={status} data-task-status-detail={node.id}>{statusLabel}</span>
+              </>
+            ) : <span className="text-muted">{t('Progress')}</span>}
             <span className="tabular-nums text-muted">{progress !== undefined ? `${progress}%` : '—'}</span>
           </div>
           <label className="flex cursor-pointer items-center gap-2 text-[13px]">
@@ -46,11 +74,7 @@ export function TaskFields({ node, ids }: { node: MindNode; ids: string[] }) {
               ))}
             </div>
           </div>
-          <div className="relative">
-            <CalendarClock size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
-            <input type="date" aria-label={t('Due date')} className="field" style={{ paddingLeft: 30 }} value={node.due ?? ''}
-              onChange={(e) => set((n) => { if (e.target.value) n.due = e.target.value; else delete n.due })} />
-          </div>
+          {dueField}
         </>
       )}
     </div>

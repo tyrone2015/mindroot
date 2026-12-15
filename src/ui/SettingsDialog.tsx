@@ -67,6 +67,7 @@ function Inner() {
 function General() {
   const mode = useUi((s) => s.themeMode)
   const locale = useLocale((s) => s.locale)
+  const showTaskStatus = useUi((s) => s.showTaskStatus)
   const opts = [['light', t('Light'), Sun], ['dark', t('Dark'), Moon], ['system', t('System'), Monitor]] as const
   return (
     <div className="space-y-6">
@@ -86,6 +87,15 @@ function General() {
             <button key={id} className={mode === id ? 'on' : ''} onClick={() => applyTheme(id)}><Icon size={13} className="mr-1 inline" /> {label}</button>
           ))}
         </div>
+      </section>
+      <section>
+        <div className="label mb-2">{t('Task labels')}</div>
+        <label className="flex cursor-pointer items-center gap-2 text-[13px]">
+          <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={showTaskStatus} data-setting="show-task-status"
+            onChange={(e) => ui.setShowTaskStatus(e.target.checked)} />
+          {t('Show task status labels')}
+        </label>
+        <p className="mt-2 text-[12.5px] text-muted">{t('Shows the “Not started”, “In progress” and “Done” labels next to tasks. Percentages stay visible when this is off.')}</p>
       </section>
       <section>
         <div className="label mb-2">{t('Keyboard')}</div>

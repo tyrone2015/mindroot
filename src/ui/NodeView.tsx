@@ -1,8 +1,8 @@
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowUpRight, Check, Hash, Link2, Minus, NotebookText, Plus, SquareCheckBig } from 'lucide-react'
 import { PLACEHOLDER, type NodeMetrics } from '../core/measure'
-import { effectiveProgress, taskStatusOf } from '../core/tasks'
-import type { Box, MindNode, NodeProgress } from '../core/types'
+import { taskStatusOf } from '../core/tasks'
+import type { Box, MindNode } from '../core/types'
 import { isRtl, type NodeVisual } from '../core/visual'
 import { addChild, addSibling, endEdit, setDraft, useDoc } from '../state/doc'
 import { NodeIcon } from './icons'
@@ -30,9 +30,13 @@ export interface NodeViewProps {
   dropInto: boolean
   dragging: boolean
   connecting: boolean
+  /** The percentage drawn on the ring: a leaf's own value or a parent's calculated average. */
+  progress?: number
+  /** Whether the 未开始 / 进行中 / 已完成 chip is shown (settings toggle, off by default). */
+  showStatus: boolean
 }
 
-function NodeViewImpl({ node, box, m, vis, side, selected, editing, dim, soft, stepHidden, level, peer, match, dropInto, dragging, connecting }: NodeViewProps) {
+function NodeViewImpl({ node, box, m, vis, side, selected, editing, dim, soft, stepHidden, level, peer, match, dropInto, dragging, connecting, progress, showStatus }: NodeViewProps) {
   const plain = !vis.fill && !vis.stroke
   const style: CSSProperties = {
     transform: `translate(${box.x}px, ${box.y}px)`,
@@ -50,10 +54,11 @@ function NodeViewImpl({ node, box, m, vis, side, selected, editing, dim, soft, s
     .filter(Boolean)
     .join(' ')
   const textW = box.w - m.padX * 2 - m.iconW - m.badgeW
-  const progress = effectiveProgress(node)
+  const auto = node.children.length > 0
   const tracked = node.done !== undefined || node.due !== undefined || node.progress !== undefined
-  const status = taskStatusOf(node)
+  const status = taskStatusOf({ progress })
   const statusLabel = status === 'done' ? t('Done') : status === 'in-progress' ? t('In progress') : t('Not started')
+  const statusShown = showStatus && (auto ? progress !== undefined : tracked)
 
   return (
     <div
@@ -121,23 +126,42 @@ function NodeViewImpl({ node, box, m, vis, side, selected, editing, dim, soft, s
           {peer.name}
         </span>
       )}
-      {/* Always on the node: an empty ring starts the task at 25%, a filled one cycles 25 → 50 → 75 → 100 → off. */}
-      <button
-        type="button"
-        data-progress={node.id}
-        className={progress === undefined ? 'progress-badge is-empty' : 'progress-badge'}
-        style={{ left: -10, top: -10 }}
-        title={progress === undefined ? t('Set task progress') : t('Progress {percent}% · click to change', { percent: progress })}
-        aria-label={progress === undefined ? t('Set task progress') : t('Progress {percent} percent. Click to change.', { percent: progress })}
-      >
-        <ProgressRing value={progress} />
-        {progress === undefined
-          ? <Plus size={10} strokeWidth={2.75} aria-hidden="true" style={{ position: 'relative', opacity: 0.8 }} />
-          : progress === 100
-            ? <Check size={12} strokeWidth={3} aria-hidden="true" style={{ position: 'relative', color: 'var(--accent)' }} />
-            : <span className="progress-num" aria-hidden="true">{progress}</span>}
-      </button>
-      {tracked && (
+      {/* Leaves: an empty ring starts the task at 25%, a filled one cycles 25 → 50 → 75 → 100 → off.
+          Parents: a read-only ring shows the average of their children; no children with a
+          percentage means no ring at all. */}
+      {auto ? (
+        progress !== undefined && (
+          <span
+            data-auto-progress={node.id}
+            className="progress-badge is-auto"
+            style={{ left: -10, top: -10 }}
+            title={t('Average of {percent}% from child nodes', { percent: progress })}
+            aria-label={t('Average of {percent}% from child nodes', { percent: progress })}
+          >
+            <ProgressRing value={progress} />
+            {progress === 100
+              ? <Check size={12} strokeWidth={3} aria-hidden="true" style={{ position: 'relative', color: 'var(--accent)' }} />
+              : <span className="progress-num" aria-hidden="true">{progress}</span>}
+          </span>
+        )
+      ) : (
+        <button
+          type="button"
+          data-progress={node.id}
+          className={progress === undefined ? 'progress-badge is-empty' : 'progress-badge'}
+          style={{ left: -10, top: -10 }}
+          title={progress === undefined ? t('Set task progress') : t('Progress {percent}% · click to change', { percent: progress })}
+          aria-label={progress === undefined ? t('Set task progress') : t('Progress {percent} percent. Click to change.', { percent: progress })}
+        >
+          <ProgressRing value={progress} />
+          {progress === undefined
+            ? <Plus size={10} strokeWidth={2.75} aria-hidden="true" style={{ position: 'relative', opacity: 0.8 }} />
+            : progress === 100
+              ? <Check size={12} strokeWidth={3} aria-hidden="true" style={{ position: 'relative', color: 'var(--accent)' }} />
+              : <span className="progress-num" aria-hidden="true">{progress}</span>}
+        </button>
+      )}
+      {statusShown && (
         <span className="status-chip task-status" data-status={status} data-task-status={node.id}>{statusLabel}</span>
       )}
       {node.children.length > 0 && (
@@ -173,7 +197,7 @@ function buttonPosition(side: 'left' | 'right' | 'up' | 'down', w: number, h: nu
 const badge: CSSProperties = { display: 'grid', placeItems: 'center', width: 16, height: 14, opacity: 0.8 }
 
 /** A small quarter ring that fills up as the task progresses (25, 50 or 75 percent). */
-function ProgressRing({ value }: { value?: NodeProgress }) {
+function ProgressRing({ value }: { value?: number }) {
   const r = 8.4
   const c = 2 * Math.PI * r
   return (

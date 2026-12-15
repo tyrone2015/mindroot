@@ -615,3 +615,10 @@ kbd {
     width: 100%;
   }
 }
+/* Parent's percentage is calculated from its children, so it is read-only. */
+.progress-badge.is-auto {
+  cursor: default;
+}
+.progress-badge.is-auto:hover {
+  transform: none;
+}

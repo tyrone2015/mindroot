@@ -130,6 +130,7 @@ const dict: Record<string, string> = {
   "Progress {percent}% · click to change": "进度 {percent}% · 点击更改",
   "Progress {percent} percent. Click to change.": "进度 {percent}%。点击更改。",
   "Set task progress": "设置任务进度",
+  "Average of {percent}% from child nodes": "子节点平均进度 {percent}%",
   "Not started": "未开始",
   "In progress": "进行中",
   "Expand ({count} hidden)": "展开（隐藏 {count} 个）",
@@ -143,6 +144,8 @@ const dict: Record<string, string> = {
   "Progress": "进度",
   "Task progress": "任务进度",
   "Task status": "任务状态",
+  "Parent progress": "父节点进度",
+  "Calculated automatically from child nodes.": "根据子节点自动计算。",
   "None": "无",
   "Due date": "截止日期",
 

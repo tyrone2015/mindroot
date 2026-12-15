@@ -8,7 +8,7 @@ export interface TaskItem {
   /** `YYYY-MM-DD`, local calendar day. */
   due?: string
   done: boolean
-  progress?: NodeProgress
+  progress?: number
   /** Optional so tasks remembered in an older digest still load. */
   status?: TaskStatus
   checklist?: { done: number; total: number }
@@ -36,7 +36,7 @@ export function nextProgress(current?: NodeProgress): NodeProgress | undefined {
 }
 
 /** What the status label says, derived from the percentage (and the older `done` flag). */
-export function taskStatusOf(n: { done?: boolean; progress?: NodeProgress }): TaskStatus {
+export function taskStatusOf(n: { done?: boolean; progress?: number }): TaskStatus {
   if (n.done === true || n.progress === 100) return 'done'
   if (n.progress !== undefined) return 'in-progress'
   return 'not-started'
@@ -91,20 +91,53 @@ export function addDays(date: string, n: number): string {
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)
 }
 
+/**
+ * The percentage shown on every node. A leaf shows its own progress (or 100 % for the legacy
+ * `done` flag). A parent is calculated from its children, recursively: the average of the
+ * children that have a percentage. A parent whose children have no percentage gets undefined,
+ * so it is not marked with a 0 % ring.
+ */
+export function nodeProgressMap(doc: MapDoc): Map<string, number | undefined> {
+  const memo = new Map<string, number | undefined>()
+  const visiting = new Set<string>()
+  const visit = (id: string): number | undefined => {
+    if (memo.has(id)) return memo.get(id)
+    const n = doc.nodes[id]
+    if (!n || visiting.has(id)) return undefined
+    visiting.add(id)
+    let value: number | undefined
+    if (n.children.length > 0) {
+      const values = n.children.map(visit).filter((v): v is number => v !== undefined)
+      if (values.length) {
+        const avg = values.reduce((sum, v) => sum + v, 0) / values.length
+        value = Math.max(0, Math.min(100, Math.round(avg)))
+      }
+    } else {
+      value = effectiveProgress(n)
+    }
+    visiting.delete(id)
+    memo.set(id, value)
+    return value
+  }
+  for (const id of Object.keys(doc.nodes)) visit(id)
+  return memo
+}
+
 /** Nodes with a due date, a progress ring or a done state. */
 export function collectTasks(doc: MapDoc): TaskItem[] {
   const out: TaskItem[] = []
+  const progressByNode = nodeProgressMap(doc)
   for (const n of Object.values(doc.nodes)) {
     if (n.due === undefined && n.done === undefined && n.progress === undefined) continue
     const total = n.checklist?.length ?? 0
-    const progress = effectiveProgress(n)
+    const progress = progressByNode.get(n.id)
     out.push({
       nodeId: n.id,
       text: n.text.replace(/\s+/g, ' ').trim() || 'New idea',
       ...(n.due ? { due: n.due } : {}),
-      done: n.done === true || n.progress === 100,
+      done: progress === 100,
       ...(progress !== undefined ? { progress } : {}),
-      status: taskStatusOf(n),
+      status: taskStatusOf({ progress }),
       ...(total ? { checklist: { done: n.checklist!.filter((c) => c.done).length, total } } : {}),
     })
   }

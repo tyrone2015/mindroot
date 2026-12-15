@@ -387,10 +387,13 @@ export function toggleCollapse(ids?: string[]) {
   })
 }
 
-/** Move each selected node's progress ring one step forward: 25 → 50 → 75 → 100 → none. */
+/** Move each selected leaf's progress ring one step forward: 25 → 50 → 75 → 100 → none. */
 export function cycleProgress(ids?: string[]) {
   const s = get()
-  const targets = (ids ?? s.selection).filter((id) => s.doc?.nodes[id])
+  const targets = (ids ?? s.selection).filter((id) => {
+    const n = s.doc?.nodes[id]
+    return n && n.children.length === 0
+  })
   if (!s.doc || !targets.length) return
   commit((d) => {
     for (const id of targets) {

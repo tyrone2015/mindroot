@@ -2,12 +2,13 @@
 import { describe, expect, it, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { produce } from 'immer'
-import { effectiveProgress, nextProgress, setProgress, setTaskDone, taskStatusOf } from '../src/core/tasks'
+import { effectiveProgress, nextProgress, nodeProgressMap, setProgress, setTaskDone, taskStatusOf } from '../src/core/tasks'
 import { docFromOutline, parseOutline, sanitizeDoc } from '../src/core/outline'
 import { parseDocText, serializeDoc } from '../src/core/format'
 import { PROGRESS_STEPS, type NodeProgress } from '../src/core/types'
 import { getLocale, setLocale, t } from '../src/i18n'
 import { zh } from '../src/i18n/zh'
+import { ui, useUi } from '../src/state/ui'
 
 const sample = () => docFromOutline(parseOutline('# Root\n- A\n  - A1\n- B'))
 
@@ -148,6 +149,48 @@ describe('task status label follows the percentage', () => {
   })
 })
 
+describe('parent progress is calculated from its children', () => {
+  const tree = () => docFromOutline(parseOutline('# Root\n- Parent\n  - A\n  - B\n- Leaf'))
+  const byText = (d: ReturnType<typeof tree>, text: string) => Object.values(d.nodes).find((n) => n.text === text)!
+
+  it('averages the children that have a percentage and ignores the ones without', () => {
+    const d = tree()
+    byText(d, 'A').progress = 50
+    byText(d, 'B').progress = 100
+    const map = nodeProgressMap(d)
+    expect(map.get(byText(d, 'Parent').id)).toBe(75)
+    expect(map.get(byText(d, 'Root').id)).toBe(75) // Leaf has no percentage, so it does not drag the average down
+    expect(map.get(byText(d, 'Leaf').id)).toBeUndefined()
+  })
+
+  it('rounds the average to a whole percentage', () => {
+    const d = tree()
+    byText(d, 'A').progress = 25
+    byText(d, 'B').progress = 50
+    expect(nodeProgressMap(d).get(byText(d, 'Parent').id)).toBe(38)
+  })
+
+  it('leaves a parent unmarked when no child has any percentage (even if the parent has an old value)', () => {
+    const d = tree()
+    byText(d, 'Parent').progress = 50
+    const map = nodeProgressMap(d)
+    expect(map.get(byText(d, 'Parent').id)).toBeUndefined()
+    expect(map.get(byText(d, 'Root').id)).toBeUndefined()
+  })
+
+  it('uses a child parent’s calculated percentage in the next level up', () => {
+    const d = docFromOutline(parseOutline('# Root\n- Parent\n  - Child\n    - A\n    - B'))
+    const parent = byText(d, 'Parent')
+    parent.progress = 75 // a parent's old manual value is ignored
+    byText(d, 'A').progress = 100
+    byText(d, 'B').progress = 50
+    const map = nodeProgressMap(d)
+    expect(map.get(byText(d, 'Child').id)).toBe(75)
+    expect(map.get(parent.id)).toBe(75)
+    expect(map.get(byText(d, 'Root').id)).toBe(75)
+  })
+})
+
 describe('settings dialog can scroll', () => {
   const dialog = readFileSync('src/ui/SettingsDialog.tsx', 'utf8')
   const css = readFileSync('src/styles/index.css', 'utf8')
@@ -159,5 +202,15 @@ describe('settings dialog can scroll', () => {
   })
   it('does not depend on grid-row utilities that may be missing from a build', () => {
     expect(dialog).not.toContain('grid-rows-[auto_minmax')
+  })
+  it('offers the task status label toggle, off by default', () => {
+    expect(dialog).toContain('data-setting="show-task-status"')
+    useUi.setState({ showTaskStatus: false })
+    ui.setShowTaskStatus(true)
+    expect(useUi.getState().showTaskStatus).toBe(true)
+    expect(localStorage.getItem('mr.taskStatus')).toBe('1')
+    ui.setShowTaskStatus(false)
+    expect(useUi.getState().showTaskStatus).toBe(false)
+    expect(localStorage.getItem('mr.taskStatus')).toBe('0')
   })
 })
