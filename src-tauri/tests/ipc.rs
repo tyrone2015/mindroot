@@ -5,7 +5,7 @@
 use serde_json::{json, Value};
 use tauri::test::{get_ipc_response, mock_builder, mock_context, noop_assets, INVOKE_KEY};
 use tauri::webview::InvokeRequest;
-use tauri::{ipc::{CallbackFn, InvokeBody, InvokeResponseBody}, WebviewWindowBuilder};
+use tauri::{ipc::{CallbackFn, InvokeBody, InvokeResponseBody}, Manager, WebviewWindowBuilder};
 
 type App = tauri::App<tauri::test::MockRuntime>;
 
@@ -81,10 +81,14 @@ fn every_command_works_the_way_the_frontend_calls_it() {
     }
     assert!(call(&w, "save_asset", InvokeBody::Raw(vec![9]), &[("name", "../evil.png")]).is_err());
 
-    // export helper: raw body + URI-encoded `path` header
+    // export helper: raw body + one-time token (the path itself is never sent by the front end)
     let out = home.join("export me.bin");
-    call(&w, "save_bytes", InvokeBody::Raw(vec![7, 7]), &[("path", &out.to_string_lossy().replace(' ', "%20"))]).unwrap();
+    assert!(call(&w, "save_bytes", InvokeBody::Raw(vec![7, 7]), &[("path", &out.to_string_lossy().replace(' ', "%20"))]).is_err());
+    let token = app.state::<mindroot_lib::SaveTokens>().allow(&out);
+    call(&w, "save_bytes", InvokeBody::Raw(vec![7, 7]), &[("token", &token)]).unwrap();
     assert_eq!(std::fs::read(&out).unwrap(), vec![7, 7]);
+    // a token is good for one write only
+    assert!(call(&w, "save_bytes", InvokeBody::Raw(vec![8]), &[("token", &token)]).is_err());
 
     // user templates   (src/io/storage.ts)
     assert_eq!(json_call(&w, "template_list", json!({})), json!([]));

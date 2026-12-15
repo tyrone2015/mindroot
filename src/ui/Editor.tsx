@@ -6,6 +6,7 @@ import {
 import { resetMeasureCache } from '../core/measure'
 import { plainTitle } from '../core/tree'
 import * as T from '../core/tree'
+import { t } from '../i18n'
 import { isMac } from '../io/env'
 import { readImage } from '../io/files'
 import { store } from '../io/storage'
@@ -107,9 +108,9 @@ export function Editor({ id }: { id: string }) {
     return (
       <div className="grid h-full place-items-center p-6 text-center">
         <div>
-          <h1 className="text-lg font-semibold">{phase === 'missing' ? 'This map no longer exists' : 'Could not open this map'}</h1>
+          <h1 className="text-lg font-semibold">{phase === 'missing' ? t('This map no longer exists') : t('Could not open this map')}</h1>
           {error && <p className="mt-1 text-[13px] text-muted">{error}</p>}
-          <button className="btn primary mt-4" onClick={() => void goHome()}><ArrowLeft size={15} /> Back to all maps</button>
+          <button className="btn primary mt-4" onClick={() => void goHome()}><ArrowLeft size={15} /> {t('Back to all maps')}</button>
         </div>
       </div>
     )
@@ -156,11 +157,11 @@ function Workspace({ restore }: { restore: { x: number; y: number; k: number } |
   // keep the node being edited on screen
   useEffect(() => {
     if (!editingId) return
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       const b = useDoc.getState().layout?.boxes[editingId]
       if (b) revealBox(b)
     }, 60)
-    return () => clearTimeout(t)
+    return () => clearTimeout(timer)
   }, [editingId])
 
   const onDrop = async (e: React.DragEvent) => {
@@ -169,12 +170,12 @@ function Workspace({ restore }: { restore: { x: number; y: number; k: number } |
     e.preventDefault()
     const target = (e.target as HTMLElement).closest('[data-node-id]') as HTMLElement | null
     const nodeId = target?.dataset.nodeId ?? useDoc.getState().selection[0]
-    if (!nodeId) return toast('Select a node first, then drop the image', 'info')
+    if (!nodeId) return toast(t('Select a node first, then drop the image'), 'info')
     try {
       const img = await readImage(file)
       commit((d) => T.setNodeImage(d, nodeId, img))
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Could not add the image', 'error')
+      toast(err instanceof Error ? err.message : t('Could not add the image'), 'error')
     }
   }
 
@@ -196,8 +197,8 @@ function Workspace({ restore }: { restore: { x: number; y: number; k: number } |
       {connectFrom && (
         <div className="glass rise absolute left-1/2 top-16 z-30 flex -translate-x-1/2 items-center gap-3 rounded-xl py-2 pl-4 pr-2 text-[13px]">
           <Link2 size={15} className="text-accent" />
-          Click another idea to link it to “{doc.nodes[connectFrom]?.text || 'New idea'}”
-          <button className="btn" style={{ height: 26 }} onClick={() => setConnectFrom(null)}><X size={14} /> Cancel</button>
+          {t('Click another idea to link it to “{title}”', { title: doc.nodes[connectFrom]?.text || t('New idea') })}
+          <button className="btn" style={{ height: 26 }} onClick={() => setConnectFrom(null)}><X size={14} /> {t('Cancel')}</button>
         </div>
       )}
       {outlineOpen && <Outline />}
@@ -216,9 +217,9 @@ function SaveStatus() {
   const s = useDoc((x) => x.saveState)
   const err = useDoc((x) => x.saveError)
   const base = 'flex items-center gap-1.5 text-[12px] text-muted'
-  if (s === 'saving' || s === 'dirty') return <span className={base} aria-live="polite"><Loader2 size={13} className="animate-spin" /> Saving…</span>
-  if (s === 'error') return <span className={base} style={{ color: 'var(--danger)' }} title={err ?? ''}><CloudOff size={13} /> Not saved — retrying</span>
-  if (s === 'saved') return <span className={base} aria-live="polite"><Check size={13} /> Saved</span>
+  if (s === 'saving' || s === 'dirty') return <span className={base} aria-live="polite"><Loader2 size={13} className="animate-spin" /> {t('Saving…')}</span>
+  if (s === 'error') return <span className={base} style={{ color: 'var(--danger)' }} title={err ?? ''}><CloudOff size={13} /> {t('Not saved — retrying')}</span>
+  if (s === 'saved') return <span className={base} aria-live="polite"><Check size={13} /> {t('Saved')}</span>
   return <span className={base} />
 }
 
@@ -235,13 +236,14 @@ function TopBar() {
     if (!focused) setTitle(plainTitle(doc))
   }, [doc, focused])
   const ThemeIcon = mode === 'light' ? Sun : mode === 'dark' ? Moon : Monitor
+  const modeLabel = mode === 'light' ? t('Light') : mode === 'dark' ? t('Dark') : t('System')
 
   return (
     <header data-tauri-drag-region className={`drag-region glass absolute left-3 right-3 top-3 z-20 flex h-11 items-center gap-1 rounded-2xl px-2 ${isMac && '__TAURI_INTERNALS__' in window ? 'mac-inset' : ''}`}>
-      <button className="btn icon no-drag" aria-label="All maps" title="All maps" onClick={() => void goHome()}><ArrowLeft size={17} /></button>
+      <button className="btn icon no-drag" aria-label={t('All maps')} title={t('All maps')} onClick={() => void goHome()}><ArrowLeft size={17} /></button>
       <input
         className="no-drag h-8 min-w-0 max-w-[320px] flex-1 rounded-lg bg-transparent px-2 text-[14px] font-semibold outline-none hover:bg-hover focus:bg-hover"
-        aria-label="Map title"
+        aria-label={t('Map title')}
         value={title}
         spellCheck={false}
         onFocus={() => setFocused(true)}
@@ -253,18 +255,18 @@ function TopBar() {
       <StatusSlot />
       <div className="hidden flex-1 sm:block" />
       <div className="no-drag flex items-center gap-0.5">
-        <button className="btn icon" aria-label="Undo" title="Undo (⌘Z)" disabled={!canUndo} onClick={undo}><Undo2 size={16} /></button>
-        <button className="btn icon" aria-label="Redo" title="Redo (⇧⌘Z)" disabled={!canRedo} onClick={redo}><Redo2 size={16} /></button>
+        <button className="btn icon" aria-label={t('Undo')} title={t('Undo (⌘Z)')} disabled={!canUndo} onClick={undo}><Undo2 size={16} /></button>
+        <button className="btn icon" aria-label={t('Redo')} title={t('Redo (⇧⌘Z)')} disabled={!canRedo} onClick={redo}><Redo2 size={16} /></button>
         <span className="mx-1 h-5 w-px bg-line" />
-        <button className={`btn icon hidden sm:inline-flex ${outlineOpen ? 'on' : ''}`} aria-label="Toggle outline" aria-pressed={outlineOpen} title="Outline (⌘⇧O)" onClick={ui.toggleOutline}><PanelLeft size={16} /></button>
+        <button className={`btn icon hidden sm:inline-flex ${outlineOpen ? 'on' : ''}`} aria-label={t('Toggle outline')} aria-pressed={outlineOpen} title={t('Outline (⌘⇧O)')} onClick={ui.toggleOutline}><PanelLeft size={16} /></button>
         <LayoutMenu />
         <TagFilter />
-        <button className="btn icon" aria-label="Find" title="Find (⌘F)" onClick={() => ui.setSearch(true)}><Search size={16} /></button>
-        <button className="btn icon hidden sm:inline-flex" aria-label="Command palette" title="Commands (⌘K)" onClick={() => ui.setPalette(true)}><Command size={16} /></button>
-        <button className="btn icon hidden sm:inline-flex" aria-label={`Theme: ${mode}`} title={`Appearance: ${mode}`} onClick={cycleTheme}><ThemeIcon size={16} /></button>
-        <button className="btn bordered mx-1.5 hidden sm:inline-flex" onClick={() => ui.setExport(true)}><Download size={15} /> Export</button>
-        <button className="btn icon sm:hidden" aria-label="Export" onClick={() => ui.setExport(true)}><Download size={16} /></button>
-        <button className={`btn icon ${inspectorOpen ? 'on' : ''}`} aria-label="Toggle side panel" aria-pressed={inspectorOpen} title="Side panel (⌘I)" onClick={ui.toggleInspector}><PanelRight size={16} /></button>
+        <button className="btn icon" aria-label={t('Find')} title={t('Find (⌘F)')} onClick={() => ui.setSearch(true)}><Search size={16} /></button>
+        <button className="btn icon hidden sm:inline-flex" aria-label={t('Command palette')} title={t('Commands (⌘K)')} onClick={() => ui.setPalette(true)}><Command size={16} /></button>
+        <button className="btn icon hidden sm:inline-flex" aria-label={t('Theme: {mode}', { mode: modeLabel })} title={t('Appearance: {mode}', { mode: modeLabel })} onClick={cycleTheme}><ThemeIcon size={16} /></button>
+        <button className="btn bordered mx-1.5 hidden sm:inline-flex" onClick={() => ui.setExport(true)}><Download size={15} /> {t('Export')}</button>
+        <button className="btn icon sm:hidden" aria-label={t('Export')} onClick={() => ui.setExport(true)}><Download size={16} /></button>
+        <button className={`btn icon ${inspectorOpen ? 'on' : ''}`} aria-label={t('Toggle side panel')} aria-pressed={inspectorOpen} title={t('Side panel (⌘I)')} onClick={ui.toggleInspector}><PanelRight size={16} /></button>
       </div>
     </header>
   )
@@ -287,16 +289,16 @@ function LayoutMenu() {
   }, [open])
   return (
     <div ref={ref} className="relative">
-      <button className={`btn ${open ? 'on' : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} title="Layout">
+      <button className={`btn ${open ? 'on' : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} title={t('Layout')}>
         <ListTree size={16} />
-        <span className="hidden md:inline">{LAYOUTS.find((l) => l.id === layout)?.name.replace(/ \(.*\)/, '')}</span>
+        <span className="hidden md:inline">{t(LAYOUTS.find((l) => l.id === layout)?.name.replace(/ \(.*\)/, '') ?? '')}</span>
       </button>
       {open && (
         <div role="menu" className="glass rise absolute right-0 top-10 w-52 rounded-xl p-1.5" style={{ background: 'var(--panel-solid)' }}>
           {LAYOUTS.map((l) => (
             <button key={l.id} role="menuitemradio" aria-checked={layout === l.id} className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-[13px] hover:bg-hover"
               onClick={() => { setOpen(false); setLayout(l.id) }}>
-              {l.name}
+              {t(l.name)}
               {layout === l.id && <Check size={14} className="text-accent" />}
             </button>
           ))}
@@ -310,13 +312,13 @@ function Dock() {
   const k = useView((s) => s.k)
   return (
     <div className="glass absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto rounded-2xl p-1.5">
-      <button className="btn" onClick={() => addChild()} title="Add child (Tab)"><CornerDownRight size={16} /> <span className="hidden sm:inline">Child</span></button>
-      <button className="btn" onClick={() => addSibling()} title="Add sibling (Enter)"><Plus size={16} /> <span className="hidden sm:inline">Sibling</span></button>
+      <button className="btn" onClick={() => addChild()} title={t('Add child (Tab)')}><CornerDownRight size={16} /> <span className="hidden sm:inline">{t('Child')}</span></button>
+      <button className="btn" onClick={() => addSibling()} title={t('Add sibling (Enter)')}><Plus size={16} /> <span className="hidden sm:inline">{t('Sibling')}</span></button>
       <span className="mx-1 h-5 w-px shrink-0 bg-line" />
-      <button className="btn icon" aria-label="Zoom out" onClick={() => zoomBy(0.8)}><Minus size={16} /></button>
-      <button className="btn tabular-nums" style={{ minWidth: 54 }} title="Actual size (⌘1)" onClick={resetZoom}>{Math.round(k * 100)}%</button>
-      <button className="btn icon" aria-label="Zoom in" onClick={() => zoomBy(1.25)}><Plus size={16} /></button>
-      <button className="btn icon" aria-label="Fit to screen" title="Fit to screen (⌘0)" onClick={() => fitCurrent()}><Maximize size={16} /></button>
+      <button className="btn icon" aria-label={t('Zoom out')} onClick={() => zoomBy(0.8)}><Minus size={16} /></button>
+      <button className="btn tabular-nums" style={{ minWidth: 54 }} title={t('Actual size (⌘1)')} onClick={resetZoom}>{Math.round(k * 100)}%</button>
+      <button className="btn icon" aria-label={t('Zoom in')} onClick={() => zoomBy(1.25)}><Plus size={16} /></button>
+      <button className="btn icon" aria-label={t('Fit to screen')} title={t('Fit to screen (⌘0)')} onClick={() => fitCurrent()}><Maximize size={16} /></button>
     </div>
   )
 }

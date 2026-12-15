@@ -18,7 +18,7 @@ export const FORMAT_VERSION = 3
 
 const NODE_KEYS: (keyof MindNode)[] = [
   'id', 'parentId', 'children', 'text', 'collapsed', 'color', 'shape', 'icon', 'notes', 'link', 'image', 'checklist', 'side',
-  'tags', 'due', 'done', 'mapLink', 'attachments', 'pos', 'sticky', 'notesFmt',
+  'tags', 'due', 'done', 'progress', 'mapLink', 'attachments', 'pos', 'sticky', 'notesFmt',
 ]
 const KNOWN_NODE = new Set<string>(['t', ...NODE_KEYS])
 /** Header keys this version understands; any other key of the header line is preserved in `extra.header`. */

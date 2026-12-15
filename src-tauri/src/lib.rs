@@ -14,10 +14,13 @@ mod templates;
 pub use git::check_args as check_git_args;
 /// Tests keep secrets in memory instead of the OS keychain.
 pub use secrets::use_memory_secrets;
+/// Tests hand out save-dialog tokens directly instead of opening a window.
+pub use storage::SaveTokens;
 
 /// Adds the plugins and every command the frontend can call. Shared by the app and the tests.
 pub fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder
+        .manage(SaveTokens::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
@@ -32,6 +35,7 @@ pub fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builde
             storage::save_asset,
             storage::load_asset,
             storage::save_bytes,
+            storage::pick_save_path,
             storage::plugin_settings_get,
             storage::plugin_settings_set,
             storage::vault_path,

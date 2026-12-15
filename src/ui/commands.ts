@@ -1,8 +1,9 @@
 import { THEMES } from '../core/themes'
 import type { BgKind, EdgeKind, FontId, LayoutKind } from '../core/types'
+import { t } from '../i18n'
 import { isTauri, modKey } from '../io/env'
 import {
-  addChild, addFloatAt, addSibling, commit, deleteSelection, duplicateSelection, expandToLevel, floatSelection, groupSelection, indent, outdent, redo, reorder, select,
+  addChild, addFloatAt, addSibling, commit, cycleProgress, deleteSelection, duplicateSelection, expandToLevel, floatSelection, groupSelection, indent, outdent, redo, reorder, select,
   selectAll, setConnectFrom, toggleFocus, startEdit, summarizeSelection, toggleCollapse, undo, ungroupSelection, useDoc, primary,
 } from '../state/doc'
 import { flushSave } from '../state/persist'
@@ -99,7 +100,7 @@ function centre(): [number, number] {
 }
 
 export function buildCommands(): Command[] {
-  const c = (group: string, id: string, title: string, run: () => void, hint?: string): Command => ({ group, id, title, run, hint })
+  const c = (group: string, id: string, title: string, run: () => void, hint?: string): Command => ({ group: t(group), id, title: t(title), run, hint })
   const list: Command[] = [
     c('Edit', 'child', 'Add child', () => addChild(), 'Tab'),
     c('Edit', 'sibling', 'Add sibling', () => addSibling(), 'Enter'),
@@ -113,30 +114,34 @@ export function buildCommands(): Command[] {
     c('Edit', 'indent', 'Indent (make child of previous)', indent, '⌥ →'),
     c('Edit', 'outdent', 'Outdent (move up a level)', outdent, '⌥ ←'),
     c('Edit', 'up', 'Move up among siblings', () => reorder(-1), '⌥ ↑'),
+    c('Task', 'progress', 'Cycle task progress (25 / 50 / 75 / 100 %)', () => {
+      if (!useDoc.getState().doc || !useDoc.getState().selection.length) toast(t('Select a node first'))
+      else cycleProgress()
+    }),
     c('Edit', 'down', 'Move down among siblings', () => reorder(1), '⌥ ↓'),
     c('Edit', 'connect', 'Link to another node…', () => {
       const p = primary()
       if (p) {
         setConnectFrom(p)
-        toast('Click the node to link to · Esc to cancel')
+        toast(t('Click the node to link to · Esc to cancel'))
       }
     }),
     c('Arrange', 'group', 'Group selected siblings (boundary)', () => {
-      if (!groupSelection()) toast('Select nodes that share the same parent to group them')
+      if (!groupSelection()) toast(t('Select nodes that share the same parent to group them'))
     }),
     c('Arrange', 'ungroup', 'Remove group around selection', () => {
-      if (!ungroupSelection()) toast('The selection is not in a group')
+      if (!ungroupSelection()) toast(t('The selection is not in a group'))
     }),
     c('Arrange', 'summary', 'Add summary bracket over selected siblings', () => {
-      if (!summarizeSelection()) toast('Select two or more neighbouring siblings for a bracket')
+      if (!summarizeSelection()) toast(t('Select two or more neighbouring siblings for a bracket'))
     }),
     c('Arrange', 'float', 'Make selection a floating branch', () => {
-      if (!floatSelection()) toast('Select a node that is not the central idea')
+      if (!floatSelection()) toast(t('Select a node that is not the central idea'))
     }),
     c('Arrange', 'new-float', 'Add floating node', () => addFloatAt(...centre())),
     c('Arrange', 'new-sticky', 'Add sticky note', () => addFloatAt(...centre(), true)),
-    c('View', 'present', 'Present: one idea at a time', () => { if (!startPresentation('node')) toast('Add some ideas to present first') }, 'F5'),
-    c('View', 'present-branch', 'Present: one branch at a time', () => { if (!startPresentation('branch')) toast('Add some ideas to present first') }),
+    c('View', 'present', 'Present: one idea at a time', () => { if (!startPresentation('node')) toast(t('Add some ideas to present first')) }, 'F5'),
+    c('View', 'present-branch', 'Present: one branch at a time', () => { if (!startPresentation('branch')) toast(t('Add some ideas to present first')) }),
     c('View', 'focus', 'Focus on selected branch / leave focus', () => { toggleFocus(); setTimeout(fitCurrent, 30) }, `${modKey} .`),
     c('View', 'collapse', 'Collapse / expand', () => toggleCollapse(), 'Space'),
     c('View', 'expand-all', 'Expand all', () => expandToLevel(null)),
@@ -158,19 +163,19 @@ export function buildCommands(): Command[] {
     c('Map', 'history', 'History of this map…', () => ui.setHistory(true)),
     c('Map', 'compare', 'Compare with another map…', () => { if (!useLibrary.getState().loaded) void refreshLibrary(); ui.setComparePicker(true) }),
     c('Map', 'save-template', 'Save this map as a template', () => {
-      void saveAsTemplate().then(() => toast('Saved as a template. Find it on the maps page.', 'success')).catch((e) => toast(String(e instanceof Error ? e.message : e), 'error'))
+      void saveAsTemplate().then(() => toast(t('Saved as a template. Find it on the maps page.'), 'success')).catch((e) => toast(String(e instanceof Error ? e.message : e), 'error'))
     }),
     c('Map', 'new', 'New map', () => void newMapAndOpen()),
     c('Map', 'home', 'All maps', () => void goHome()),
-    { ...c('Help', 'help', 'Keyboard shortcuts', () => ui.setHelp(true), '?'), keywords: '? shortcut keys hotkeys cheat sheet' },
-    { ...c('Help', 'tour', 'Show the quick tour', () => startTour(true)), keywords: 'tutorial guide intro start' },
+    { ...c('Help', 'help', 'Keyboard shortcuts', () => ui.setHelp(true), '?'), keywords: t('? shortcut keys hotkeys cheat sheet') },
+    { ...c('Help', 'tour', 'Show the quick tour', () => startTour(true)), keywords: t('tutorial guide intro start') },
     c('Help', 'settings', 'Settings and plugins…', () => ui.setSettings(true, 'general'), `${modKey} ,`),
   ]
-  if (!isTauri) list.push({ ...c('Help', 'download', 'Download the desktop app', () => ui.setDownload(true)), keywords: 'install installer mac windows linux dmg exe app' })
-  for (const l of LAYOUTS) list.push(c('Layout', `layout-${l.id}`, `Layout: ${l.name}`, () => setLayout(l.id)))
-  for (const e of EDGES) list.push(c('Lines', `edge-${e.id}`, `Lines: ${e.name}`, () => setEdge(e.id)))
-  for (const t of THEMES) list.push(c('Theme', `theme-${t.id}`, `Colour theme: ${t.name}`, () => setMapTheme(t.id)))
-  for (const b of BGS) list.push(c('Theme', `bg-${b.id}`, `Background: ${b.name}`, () => setBg(b.id)))
+  if (!isTauri) list.push({ ...c('Help', 'download', 'Download the desktop app', () => ui.setDownload(true)), keywords: t('install installer mac windows linux dmg exe app') })
+  for (const l of LAYOUTS) list.push(c('Layout', `layout-${l.id}`, t('Layout: {name}', { name: t(l.name) }), () => setLayout(l.id)))
+  for (const e of EDGES) list.push(c('Lines', `edge-${e.id}`, t('Lines: {name}', { name: t(e.name) }), () => setEdge(e.id)))
+  for (const th of THEMES) list.push(c('Theme', `theme-${th.id}`, t('Colour theme: {name}', { name: t(th.name) }), () => setMapTheme(th.id)))
+  for (const b of BGS) list.push(c('Theme', `bg-${b.id}`, t('Background: {name}', { name: t(b.name) }), () => setBg(b.id)))
   for (const p of useRegistry.getState().commands) list.push({ id: p.id, title: p.title, group: p.group, hint: p.hint, run: p.run })
   return list
 }

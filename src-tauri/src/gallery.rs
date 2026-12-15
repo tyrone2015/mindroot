@@ -79,7 +79,8 @@ pub fn install_zip(bytes: &[u8], expected_sha256: &str, expected_id: &str, shown
     let mut names = Vec::new();
     for i in 0..zip.len() {
         let f = zip.by_index(i).map_err(|e| e.to_string())?;
-        let rel = safe_entry_path(f.name()).ok_or_else(|| format!("The plugin contains an unsafe path: {:?}", f.name()))?;
+        let name = f.name().map_err(|e| e.to_string())?.into_owned();
+        let rel = safe_entry_path(&name).ok_or_else(|| format!("The plugin contains an unsafe path: {:?}", name))?;
         names.push((i, rel, f.is_dir(), f.unix_mode().map(|m| m & 0o170000 == 0o120000).unwrap_or(false)));
     }
     if names.iter().any(|(_, _, _, symlink)| *symlink) {
@@ -195,7 +196,6 @@ pub fn plugin_uninstall<R: Runtime>(app: AppHandle<R>, id: String) -> CmdResult<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write as _;
     use zip::write::SimpleFileOptions;
 
     fn make_zip(files: &[(&str, &[u8])]) -> Vec<u8> {

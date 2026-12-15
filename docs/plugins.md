@@ -16,6 +16,8 @@ A plugin can add **commands** (they appear in the `⌘K` palette), **status chip
 A working example is in [`examples/plugins/word-count`](../examples/plugins/word-count).
 
 > **Trust.** An enabled plugin runs with the same power as the app: it can read your maps and, with the `native` permission, call the app's file and Git commands. Only enable code you trust. A broken plugin never crashes the app: it is shown with its error and stays off.
+>
+> **What `permissions` does and does not do.** The manifest's `permissions` list controls which helpers (`ctx.net`, `ctx.secrets`, `ctx.native`) are handed to the plugin, and it is shown to you before you switch the plugin on. It is not a sandbox: plugin code runs in the same JavaScript context as the app, so a plugin that wants to reach further is not stopped by the list. Treat installing a plugin like running a program: only install from authors you trust, and read the folder before you enable it.
 
 ## manifest.json
 

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { t } from '../i18n'
 import { isTauri } from './env'
 
 /**
@@ -42,10 +43,10 @@ interface Store {
 /** A short message a person can act on. Never raw addresses or stack text. */
 export function describeUpdateError(e: unknown): string {
   const text = e instanceof Error ? e.message : String(e)
-  if (/signature|verif/i.test(text)) return 'The update could not be verified, so it was not installed. Try again later.'
-  if (/valid release json|404|not found|status code/i.test(text)) return 'Could not find update information. The release may not be published yet, or it is not public.'
-  if (/dns|network|connect|timed? ?out|sending request|offline|resolve/i.test(text)) return 'Could not reach the update server. Check your internet connection and try again.'
-  return 'Could not check for updates. Try again later.'
+  if (/signature|verif/i.test(text)) return t('The update could not be verified, so it was not installed. Try again later.')
+  if (/valid release json|404|not found|status code/i.test(text)) return t('Could not find update information. The release may not be published yet, or it is not public.')
+  if (/dns|network|connect|timed? ?out|sending request|offline|resolve/i.test(text)) return t('Could not reach the update server. Check your internet connection and try again.')
+  return t('Could not check for updates. Try again later.')
 }
 
 export function createUpdater(deps: UpdaterDeps) {

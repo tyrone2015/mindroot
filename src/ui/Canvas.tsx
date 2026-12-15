@@ -7,7 +7,7 @@ import type { Box, MapDoc } from '../core/types'
 import { isRtl, makeVisualContext, nodeVisual } from '../core/visual'
 import { openExternal } from '../io/files'
 import { inTextField } from '../state/clipboard'
-import { addFloatAt, commit, connectNodes, dropNodes, select, setConnectFrom, startEdit, toggleCollapse, useDoc, type DropDest } from '../state/doc'
+import { addFloatAt, commit, connectNodes, cycleProgress, dropNodes, select, setConnectFrom, startEdit, toggleCollapse, useDoc, type DropDest } from '../state/doc'
 import { useSearch } from '../state/search'
 import { ui, useUi } from '../state/ui'
 import { MAX_ZOOM, MIN_ZOOM, screenToWorld, setView, setViewport, useView, zoomAt } from '../state/view'
@@ -17,6 +17,7 @@ import { usePresent } from '../state/present'
 import { GroupBoxes, SummaryBraces } from './GroupView'
 import { NodeView } from './NodeView'
 import { useTweenedBoxes } from './useTween'
+import { t } from '../i18n'
 
 type Drop = { kind: 'into'; id: string } | { kind: 'before' | 'after'; id: string }
 
@@ -197,7 +198,7 @@ export function Canvas({ doc, layout, onContext }: Props) {
       setMarquee(null)
       return
     }
-    if ((e.target as HTMLElement).closest('[data-collapse],[data-badge],.node-edit')) return
+    if ((e.target as HTMLElement).closest('[data-collapse],[data-badge],[data-progress],.node-edit')) return
     el.setPointerCapture(e.pointerId)
 
     const nodeEl = (e.target as HTMLElement).closest('[data-node-id]') as HTMLElement | null
@@ -333,6 +334,11 @@ export function Canvas({ doc, layout, onContext }: Props) {
       toggleCollapse([col.dataset.collapse!])
       return
     }
+    const prog = t.closest('[data-progress]') as HTMLElement | null
+    if (prog) {
+      cycleProgress([prog.dataset.progress!])
+      return
+    }
     const bd = t.closest('[data-badge]') as HTMLElement | null
     const nodeEl = t.closest('[data-node-id]') as HTMLElement | null
     if (bd && nodeEl) {
@@ -346,7 +352,7 @@ export function Canvas({ doc, layout, onContext }: Props) {
 
   const onDoubleClick = (e: React.MouseEvent) => {
     const target = e.target as HTMLElement
-    if (target.closest('.node-edit,input,textarea,[data-collapse],[data-badge]')) return
+    if (target.closest('.node-edit,input,textarea,[data-collapse],[data-badge],[data-progress]')) return
     // The canvas captures the pointer, so the browser may report the canvas itself as the target of
     // a double-click. Find what was hit by position, not by event target.
     const p = local(e)
@@ -427,7 +433,7 @@ export function Canvas({ doc, layout, onContext }: Props) {
       tabIndex={-1}
       data-testid="canvas"
       role="tree"
-      aria-label="Mind map"
+      aria-label={t('Mind map')}
       aria-multiselectable="true"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -509,11 +515,11 @@ export function Canvas({ doc, layout, onContext }: Props) {
           return (
             <input
               autoFocus
-              aria-label="Link label"
+              aria-label={t('Link label')}
               className="field"
               dir="auto"
               defaultValue={r.label ?? ''}
-              placeholder="Label"
+              placeholder={t('Label')}
               style={{ position: 'absolute', left: mid.x, top: mid.y, transform: 'translate(-50%, -50%)', width: 140, height: 28, textAlign: 'center', zIndex: 6 }}
               onPointerDown={(e) => e.stopPropagation()}
               onDoubleClick={(e) => e.stopPropagation()}

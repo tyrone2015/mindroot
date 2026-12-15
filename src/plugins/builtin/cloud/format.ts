@@ -1,3 +1,5 @@
+import { t } from '../../../i18n'
+
 export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`
   const units = ['KB', 'MB', 'GB', 'TB']
@@ -12,7 +14,7 @@ export function formatBytes(n: number): string {
 
 /** `unlimited` comes from the server (a private deployment may have none); the number it sends then means nothing. */
 export function formatLimit(limit: number, fmt: (n: number) => string, unlimited?: boolean): string {
-  return unlimited ? 'no limit' : fmt(limit)
+  return unlimited ? t('no limit') : fmt(limit)
 }
 
 export function percent(used: number, limit: number, unlimited?: boolean): number {

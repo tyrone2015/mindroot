@@ -1,5 +1,6 @@
 import * as Y from 'yjs'
 import { WebsocketProvider } from 'y-websocket'
+import { t } from '../../../i18n'
 import { prepareForSave, store } from '../../../io/storage'
 import { refreshLibrary } from '../../../state/library'
 import { goTo } from '../../../state/ui'
@@ -50,7 +51,7 @@ function stop() {
 async function share(ctx: PluginContext) {
   const doc = ctx.docs.current()
   const mapId = ctx.docs.openId()
-  if (!doc || !mapId) return ctx.ui.toast('Open a map first', 'info')
+  if (!doc || !mapId) return ctx.ui.toast(t('Open a map first'), 'info')
   const cfg = await ctx.settings.get(COLLAB_DEFAULTS)
   const secret = (await ctx.secrets!.get(SECRET_KEY)) ?? ''
   const existing = cfg.connections[mapId]
@@ -60,11 +61,11 @@ async function share(ctx: PluginContext) {
     return copyInvite(ctx)
   }
   if (!cfg.serverUrl || !secret) {
-    ctx.ui.toast('Set the server address and the secret first (Settings → Live collaboration)', 'error')
+    ctx.ui.toast(t('Set the server address and the secret first (Settings → Live collaboration)'), 'error')
     return ctx.ui.openSettings()
   }
   if (!validServerUrl(cfg.serverUrl)) {
-    ctx.ui.toast('The server address must start with wss:// (ws:// only for this computer)', 'error')
+    ctx.ui.toast(t('The server address must start with wss:// (ws:// only for this computer)'), 'error')
     return ctx.ui.openSettings()
   }
   // a fresh random part in every share: stopping and sharing again makes a NEW room, so old invites lead nowhere
@@ -82,13 +83,13 @@ async function copyInvite(ctx: PluginContext) {
   const cfg = await ctx.settings.get(COLLAB_DEFAULTS)
   const conn = cfg.connections[doc.meta.id]
   const token = (await ctx.secrets!.get(tokenKey(doc.meta.id))) ?? ''
-  if (!conn || !token) return ctx.ui.toast('This map is not shared yet. Use “Share this map live…” first.', 'info')
+  if (!conn || !token) return ctx.ui.toast(t('This map is not shared yet. Use “Share this map live…” first.'), 'info')
   const text = encodeInvite({ serverUrl: conn.serverUrl, room: conn.room, token, mapId: doc.meta.id, title: doc.meta.title })
   try {
     await navigator.clipboard.writeText(text)
-    ctx.ui.toast('Invite copied. It opens this one map only. Send it privately: anyone who has it can read and edit the map.', 'success')
+    ctx.ui.toast(t('Invite copied. It opens this one map only. Send it privately: anyone who has it can read and edit the map.'), 'success')
   } catch {
-    ctx.ui.toast('Could not copy the invite to the clipboard.', 'error')
+    ctx.ui.toast(t('Could not copy the invite to the clipboard.'), 'error')
   }
 }
 
@@ -100,7 +101,7 @@ async function unshare(ctx: PluginContext) {
   await ctx.settings.set({ ...cfg, connections: rest })
   await ctx.secrets!.remove(tokenKey(mapId))
   stop()
-  ctx.ui.toast('Stopped sharing this map. Everyone keeps their own copy.', 'info')
+  ctx.ui.toast(t('Stopped sharing this map. Everyone keeps their own copy.'), 'info')
 }
 
 /** Try the credentials of an invite: connect, wait for the first sync, and report. Never stores anything. */
@@ -116,8 +117,8 @@ async function fetchSharedMap(invite: Invite): Promise<{ ok: true; ydoc: Y.Doc; 
     provider.on('sync', (s: boolean) => s && (clearTimeout(timer), resolve('ok')))
     provider.on('connection-close', (e: CloseEvent | null) => e?.code === 4401 && (clearTimeout(timer), resolve('denied')))
   })
-  if (got === 'denied') return close(), { ok: false, message: 'The server did not accept this invite.' }
-  if (got === 'timeout') return close(), { ok: false, message: 'Could not reach the server. Check the invite and your connection.' }
+  if (got === 'denied') return close(), { ok: false, message: t('The server did not accept this invite.') }
+  if (got === 'timeout') return close(), { ok: false, message: t('Could not reach the server. Check the invite and your connection.') }
   return { ok: true, ydoc, close }
 }
 
@@ -130,7 +131,7 @@ async function fetchSharedMap(invite: Invite): Promise<{ ok: true; ydoc: Y.Doc; 
  */
 export async function joinFromInvite(ctx: PluginContext, text: string): Promise<{ ok: boolean; message: string }> {
   const invite = decodeInvite(text)
-  if (!invite) return { ok: false, message: 'That is not a valid invite.' }
+  if (!invite) return { ok: false, message: t('That is not a valid invite.') }
   const cfg = await ctx.settings.get(COLLAB_DEFAULTS)
   const existing = cfg.connections[invite.mapId]
   const local = await store.load(invite.mapId)
@@ -138,28 +139,28 @@ export async function joinFromInvite(ctx: PluginContext, text: string): Promise<
 
   if (existing && (existing.serverUrl !== invite.serverUrl || existing.room !== invite.room)) {
     const yes = await ctx.ui.confirm({
-      title: 'Replace how this map is shared?',
-      body: `This map is already shared through ${new URL(existing.serverUrl).host}. The invite is for ${host}. Only continue if you trust whoever sent it.`,
-      confirmLabel: 'Replace',
+      title: t('Replace how this map is shared?'),
+      body: t('This map is already shared through {current}. The invite is for {host}. Only continue if you trust whoever sent it.', { current: new URL(existing.serverUrl).host, host }),
+      confirmLabel: t('Replace'),
       danger: true,
     })
-    if (!yes) return { ok: false, message: 'Cancelled. Nothing was changed.' }
+    if (!yes) return { ok: false, message: t('Cancelled. Nothing was changed.') }
   } else if (local && !existing) {
     const yes = await ctx.ui.confirm({
-      title: 'Merge with the shared map?',
-      body: `You already have a map with this id. Joining merges it with the shared map on ${host}, and what you changed here becomes visible to the others. Only continue if you trust whoever sent the invite.`,
-      confirmLabel: 'Join and merge',
+      title: t('Merge with the shared map?'),
+      body: t('You already have a map with this id. Joining merges it with the shared map on {host}, and what you changed here becomes visible to the others. Only continue if you trust whoever sent the invite.', { host }),
+      confirmLabel: t('Join and merge'),
     })
-    if (!yes) return { ok: false, message: 'Cancelled. Nothing was changed.' }
+    if (!yes) return { ok: false, message: t('Cancelled. Nothing was changed.') }
   }
 
   if (!local) {
     const r = await fetchSharedMap(invite)
     if (!r.ok) return r
     try {
-      if (isEmptyY(r.ydoc)) return { ok: false, message: 'That shared map is empty or no longer shared.' }
+      if (isEmptyY(r.ydoc)) return { ok: false, message: t('That shared map is empty or no longer shared.') }
       const now = Date.now()
-      const doc = yToDoc(r.ydoc, { id: invite.mapId, title: invite.title || 'Shared map', createdAt: now, updatedAt: now, nodeCount: 0, tags: [] })
+      const doc = yToDoc(r.ydoc, { id: invite.mapId, title: invite.title || t('Shared map'), createdAt: now, updatedAt: now, nodeCount: 0, tags: [] })
       prepareForSave(doc)
       await store.save(doc)
       await refreshLibrary()
@@ -171,24 +172,24 @@ export async function joinFromInvite(ctx: PluginContext, text: string): Promise<
   await ctx.secrets!.set(tokenKey(invite.mapId), invite.token)
   await ctx.settings.set({ ...cfg, connections: { ...cfg.connections, [invite.mapId]: { serverUrl: invite.serverUrl, room: invite.room } } })
   goTo({ name: 'editor', id: invite.mapId })
-  return { ok: true, message: 'Joined. The map is open.' }
+  return { ok: true, message: t('Joined. The map is open.') }
 }
 
 export const collabPlugin: Plugin = {
   manifest: {
     id: 'mindroot.collab',
-    name: 'Live collaboration',
+    name: t('Live collaboration'),
     version: '1.0.0',
-    description: 'Edit a map together with other people at the same time, through a small relay server you run. Offline edits merge when you reconnect.',
+    description: t('Edit a map together with other people at the same time, through a small relay server you run. Offline edits merge when you reconnect.'),
     permissions: ['secrets'],
   },
   activate(ctx) {
-    const cmd = (id: string, title: string, run: () => void | Promise<void>) => ctx.commands.register({ id, title, group: 'Collaboration', run })
-    cmd('share', 'Share this map live…', () => share(ctx))
-    cmd('invite', 'Copy the invite for this shared map', () => copyInvite(ctx))
-    cmd('stop', 'Stop sharing this map', () => unshare(ctx))
-    cmd('join', 'Join a shared map…', () => ctx.ui.openSettings())
-    ctx.settingsPanel.register({ title: 'Live collaboration', render: () => <CollabSettings ctx={ctx} /> })
+    const cmd = (id: string, title: string, run: () => void | Promise<void>) => ctx.commands.register({ id, title, group: t('Collaboration'), run })
+    cmd('share', t('Share this map live…'), () => share(ctx))
+    cmd('invite', t('Copy the invite for this shared map'), () => copyInvite(ctx))
+    cmd('stop', t('Stop sharing this map'), () => unshare(ctx))
+    cmd('join', t('Join a shared map…'), () => ctx.ui.openSettings())
+    ctx.settingsPanel.register({ title: t('Live collaboration'), render: () => <CollabSettings ctx={ctx} /> })
     ctx.status.register({ id: 'live', order: 20, render: () => <LiveChip /> })
     ctx.events.on('doc:opened', (p) => void connect(ctx, (p as { id: string }).id).catch((e) => console.error('live session failed', e)))
     ctx.events.on('doc:closed', stop)
@@ -206,11 +207,11 @@ function LiveChip() {
   const { status, others, message } = useCollab()
   if (status === 'off') return null
   const text = {
-    connecting: 'Connecting…',
-    live: others > 0 ? `Live · ${others} ${others === 1 ? 'other' : 'others'} here` : 'Live · just you',
-    offline: 'Offline · edits kept',
-    denied: 'Not allowed',
-    error: 'Sharing problem',
+    connecting: t('Connecting…'),
+    live: others > 0 ? t('Live · {count} {people} here', { count: others, people: others === 1 ? t('other') : t('others') }) : t('Live · just you'),
+    offline: t('Offline · edits kept'),
+    denied: t('Not allowed'),
+    error: t('Sharing problem'),
   }[status]
   const color = status === 'live' ? '#16a34a' : status === 'connecting' ? '#d97706' : '#dc2626'
   return (

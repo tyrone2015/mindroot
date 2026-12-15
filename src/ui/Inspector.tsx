@@ -14,6 +14,7 @@ import { AttachmentList } from './AttachmentList'
 import { Backlinks, MapLinkFields, TaskFields } from './LinkPanels'
 import { EMOJIS, NodeIcon, lucideIcons } from './icons'
 import { NotesView } from './NotesView'
+import { t } from '../i18n'
 
 const Section = ({ title, children, right }: { title: string; children: ReactNode; right?: ReactNode }) => (
   <section className="border-b border-line px-4 py-3.5">
@@ -35,15 +36,15 @@ export function Inspector({ onClose }: { onClose: () => void }) {
   const active = tab === 'node' && node ? 'node' : 'map'
 
   return (
-    <aside className="glass rise absolute bottom-3 right-3 top-14 z-20 flex w-[min(328px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl" aria-label="Inspector" style={{ background: 'var(--panel)' }}>
+    <aside className="glass rise absolute bottom-3 right-3 top-14 z-20 flex w-[min(328px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl" aria-label={t('Inspector')} style={{ background: 'var(--panel)' }}>
       <div className="flex items-center gap-2 border-b border-line p-2">
         <div className="seg flex-1">
           <button className={active === 'node' ? 'on' : ''} style={{ flex: 1 }} disabled={!node} onClick={() => setTab('node')}>
-            {selection.length > 1 ? `${selection.length} nodes` : 'Node'}
+            {selection.length > 1 ? t('{count} nodes', { count: selection.length }) : t('Node')}
           </button>
-          <button className={active === 'map' ? 'on' : ''} style={{ flex: 1 }} onClick={() => setTab('map')}>Map</button>
+          <button className={active === 'map' ? 'on' : ''} style={{ flex: 1 }} onClick={() => setTab('map')}>{t('Map')}</button>
         </div>
-        <button className="btn icon" aria-label="Close panel" onClick={onClose}><X size={16} /></button>
+        <button className="btn icon" aria-label={t('Close panel')} onClick={onClose}><X size={16} /></button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">{active === 'node' && node ? <NodePanel node={node} /> : <MapPanel />}</div>
     </aside>
@@ -65,18 +66,18 @@ function ArrangeLists({ nodeId }: { nodeId: string }) {
     <ul className="mt-3 space-y-1.5">
       {groups.map((g) => (
         <li key={g.id} className="flex items-center gap-1.5">
-          <span className="text-[12px] text-muted">Group</span>
-          <input className="field" style={{ height: 28, flex: 1, minWidth: 0 }} dir="auto" placeholder="Label" aria-label="Group label" value={g.label ?? ''}
+          <span className="text-[12px] text-muted">{t('Group')}</span>
+          <input className="field" style={{ height: 28, flex: 1, minWidth: 0 }} dir="auto" placeholder={t('Label')} aria-label={t('Group label')} value={g.label ?? ''}
             onChange={(e) => commit((d) => T.setGroupLabel(d, g.id, e.target.value), { coalesce: `grp:${g.id}` })} />
-          <button className="btn icon" style={{ width: 24, height: 24 }} aria-label="Remove group" onClick={() => commit((d) => T.ungroup(d, g.id))}><X size={13} /></button>
+          <button className="btn icon" style={{ width: 24, height: 24 }} aria-label={t('Remove group')} onClick={() => commit((d) => T.ungroup(d, g.id))}><X size={13} /></button>
         </li>
       ))}
       {sums.map((s) => (
         <li key={s.id} className="flex items-center gap-1.5">
-          <span className="text-[12px] text-muted">Bracket</span>
-          <input className="field" style={{ height: 28, flex: 1, minWidth: 0 }} dir="auto" placeholder="Label" aria-label="Bracket label" value={s.label}
+          <span className="text-[12px] text-muted">{t('Bracket')}</span>
+          <input className="field" style={{ height: 28, flex: 1, minWidth: 0 }} dir="auto" placeholder={t('Label')} aria-label={t('Bracket label')} value={s.label}
             onChange={(e) => commit((d) => T.setSummaryLabel(d, s.id, e.target.value), { coalesce: `sum:${s.id}` })} />
-          <button className="btn icon" style={{ width: 24, height: 24 }} aria-label="Remove bracket" onClick={() => commit((d) => T.removeSummary(d, s.id))}><X size={13} /></button>
+          <button className="btn icon" style={{ width: 24, height: 24 }} aria-label={t('Remove bracket')} onClick={() => commit((d) => T.removeSummary(d, s.id))}><X size={13} /></button>
         </li>
       ))}
     </ul>
@@ -96,11 +97,11 @@ function TagEditor({ ids, tags }: { ids: string[]; tags: string[] }) {
   }
   return (
     <div>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tags">
-        {tags.map((t) => (
-          <span key={t} data-tag={t} className="inline-flex items-center gap-1 rounded-full bg-hover px-2 py-0.5 text-[12px]" dir="auto">
-            #{t}
-            <button className="grid h-4 w-4 place-items-center rounded-full hover:bg-line" aria-label={`Remove tag ${t}`} onClick={() => commit((d) => setNodeTags(d, ids, tags.filter((x) => x !== t)))}>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('Tags')}>
+        {tags.map((tag) => (
+          <span key={tag} data-tag={tag} className="inline-flex items-center gap-1 rounded-full bg-hover px-2 py-0.5 text-[12px]" dir="auto">
+            #{tag}
+            <button className="grid h-4 w-4 place-items-center rounded-full hover:bg-line" aria-label={t('Remove tag {tag}', { tag })} onClick={() => commit((d) => setNodeTags(d, ids, tags.filter((x) => x !== tag)))}>
               <X size={11} />
             </button>
           </span>
@@ -109,8 +110,8 @@ function TagEditor({ ids, tags }: { ids: string[]; tags: string[] }) {
       <input
         className="field mt-2"
         dir="auto"
-        placeholder="Add a tag, press Enter"
-        aria-label="Add tag"
+        placeholder={t('Add a tag, press Enter')}
+        aria-label={t('Add tag')}
         value={v}
         spellCheck={false}
         onChange={(e) => (/[,،]$/.test(e.target.value) ? add(e.target.value) : setV(e.target.value))}
@@ -135,7 +136,7 @@ function NodePanel({ node }: { node: MindNode }) {
   const palette = dark ? theme.dark : theme.light
   const depth = T.depthOf(doc, node.id)
   const SHAPES: { id: ShapeKind | undefined; label: string }[] = [
-    { id: undefined, label: 'Auto' }, { id: 'pill', label: 'Pill' }, { id: 'rounded', label: 'Round' }, { id: 'rect', label: 'Box' }, { id: 'plain', label: 'Text' },
+    { id: undefined, label: t('Auto') }, { id: 'pill', label: t('Pill') }, { id: 'rounded', label: t('Round') }, { id: 'rect', label: t('Box') }, { id: 'plain', label: t('Text') },
   ]
   const [iconOpen, setIconOpen] = useState(false)
   const [preview, setPreview] = useState(false)
@@ -147,7 +148,7 @@ function NodePanel({ node }: { node: MindNode }) {
       const img = await readImage(file)
       commit((d) => T.setNodeImage(d, node.id, img))
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not add the image', 'error')
+      toast(e instanceof Error ? e.message : t('Could not add the image'), 'error')
     }
   }
   const done = node.checklist?.filter((c) => c.done).length ?? 0
@@ -156,11 +157,11 @@ function NodePanel({ node }: { node: MindNode }) {
 
   return (
     <>
-      <Section title="Colour">
+      <Section title={t('Colour')}>
         <div className="flex flex-wrap items-center gap-2">
           <button
-            title="Automatic"
-            aria-label="Automatic colour"
+            title={t('Automatic')}
+            aria-label={t('Automatic colour')}
             onClick={() => commit((d) => T.setNodeColor(d, selection, undefined))}
             className="grid h-6 w-6 place-items-center rounded-full border border-dashed border-[var(--line-strong)] text-muted"
             style={{ outline: !node.color ? '2px solid var(--accent)' : undefined, outlineOffset: 2 }}
@@ -170,22 +171,22 @@ function NodePanel({ node }: { node: MindNode }) {
           {palette.map((c, i) => (
             <button
               key={i}
-              aria-label={`Colour ${i + 1}`}
+              aria-label={t('Colour {number}', { number: i + 1 })}
               onClick={() => commit((d) => T.setNodeColor(d, selection, String(i)))}
               className="h-6 w-6 rounded-full"
               style={{ background: c, outline: node.color === String(i) ? `2px solid ${c}` : undefined, outlineOffset: 2, boxShadow: 'inset 0 0 0 1px rgba(0,0,0,.12)' }}
             />
           ))}
-          <label className="relative grid h-6 w-6 cursor-pointer place-items-center overflow-hidden rounded-full" title="Custom colour"
+          <label className="relative grid h-6 w-6 cursor-pointer place-items-center overflow-hidden rounded-full" title={t('Custom colour')}
             style={{ background: 'conic-gradient(#f43f5e,#f59e0b,#22c55e,#06b6d4,#6366f1,#d946ef,#f43f5e)', outline: node.color?.startsWith('#') ? '2px solid var(--ink)' : undefined, outlineOffset: 2 }}>
             <input type="color" className="absolute inset-0 cursor-pointer opacity-0" value={node.color?.startsWith('#') ? node.color : '#0d9488'}
               onChange={(e) => commit((d) => T.setNodeColor(d, selection, e.target.value), { coalesce: 'color' })} />
           </label>
         </div>
-        {depth > 0 && <p className="mt-2 text-[11.5px] text-muted">Applies to this branch. Children inherit it unless they set their own.</p>}
+        {depth > 0 && <p className="mt-2 text-[11.5px] text-muted">{t('Applies to this branch. Children inherit it unless they set their own.')}</p>}
       </Section>
 
-      <Section title="Shape">
+      <Section title={t('Shape')}>
         <div className="seg w-full">
           {SHAPES.map((s) => (
             <button key={s.label} style={{ flex: 1, padding: 0 }} className={node.shape === s.id ? 'on' : ''} onClick={() => commit((d) => T.setNodeShape(d, selection, s.id))}>
@@ -196,13 +197,13 @@ function NodePanel({ node }: { node: MindNode }) {
       </Section>
 
       <Section
-        title="Icon"
-        right={node.icon ? <button className="text-[12px] text-muted hover:text-ink" onClick={() => commit((d) => T.setNodeIcon(d, selection, undefined))}>Remove</button> : null}
+        title={t('Icon')}
+        right={node.icon ? <button className="text-[12px] text-muted hover:text-ink" onClick={() => commit((d) => T.setNodeIcon(d, selection, undefined))}>{t('Remove')}</button> : null}
       >
         <button className="btn bordered w-full justify-between" onClick={() => setIconOpen((v) => !v)} aria-expanded={iconOpen}>
           <span className="flex items-center gap-2">
             {node.icon ? <NodeIcon icon={node.icon} size={16} /> : <Smile size={16} className="text-muted" />}
-            {node.icon ? 'Change icon' : 'Add an icon'}
+            {node.icon ? t('Change icon') : t('Add an icon')}
           </span>
         </button>
         {iconOpen && (
@@ -228,42 +229,42 @@ function NodePanel({ node }: { node: MindNode }) {
         )}
       </Section>
 
-      <Section title="Arrange">
+      <Section title={t('Arrange')}>
         <div className="flex flex-wrap gap-1.5">
-          <button className="btn bordered" onClick={() => groupSelection() || toast('Select nodes that share the same parent to group them')}>Group</button>
-          <button className="btn bordered" onClick={() => summarizeSelection() || toast('Select two or more neighbouring siblings for a bracket')}>Bracket</button>
-          <button className="btn bordered" disabled={node.id === doc.root || !node.parentId} onClick={() => floatSelection()}>Float</button>
+          <button className="btn bordered" onClick={() => groupSelection() || toast(t('Select nodes that share the same parent to group them'))}>{t('Group')}</button>
+          <button className="btn bordered" onClick={() => summarizeSelection() || toast(t('Select two or more neighbouring siblings for a bracket'))}>{t('Bracket')}</button>
+          <button className="btn bordered" disabled={node.id === doc.root || !node.parentId} onClick={() => floatSelection()}>{t('Float')}</button>
         </div>
         <label className="mt-2.5 flex cursor-pointer items-center gap-2 text-[13px]">
           <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={!!node.sticky}
             onChange={(e) => commit((d) => { for (const id of selection) { if (e.target.checked) d.nodes[id].sticky = true; else delete d.nodes[id].sticky } })} />
-          Sticky note (no connector line)
+          {t('Sticky note (no connector line)')}
         </label>
         <ArrangeLists nodeId={node.id} />
       </Section>
 
-      <Section title="Task">
+      <Section title={t('Task')}>
         <TaskFields node={node} ids={selection} />
       </Section>
 
-      <Section title="Tags">
+      <Section title={t('Tags')}>
         <TagEditor ids={selection} tags={node.tags ?? []} />
       </Section>
 
       <Section
-        title="Notes"
+        title={t('Notes')}
         right={
-          <label className="flex cursor-pointer items-center gap-1.5 text-[12px] text-muted" title="Headings, lists, **bold**, `code`, links and $math$">
+          <label className="flex cursor-pointer items-center gap-1.5 text-[12px] text-muted" title={t('Headings, lists, **bold**, `code`, links and $math$')}>
             <input type="checkbox" className="h-3.5 w-3.5 accent-[var(--accent)]" checked={node.notesFmt === 'md'}
               onChange={(e) => { setPreview(false); commit((d) => { if (e.target.checked) d.nodes[node.id].notesFmt = 'md'; else delete d.nodes[node.id].notesFmt }) }} />
-            Markdown
+            {t('Markdown')}
           </label>
         }
       >
         {node.notesFmt === 'md' && (
           <div className="seg mb-2">
-            <button className={!preview ? 'on' : ''} style={{ flex: 1 }} onClick={() => setPreview(false)}>Write</button>
-            <button className={preview ? 'on' : ''} style={{ flex: 1 }} onClick={() => setPreview(true)}>Preview</button>
+            <button className={!preview ? 'on' : ''} style={{ flex: 1 }} onClick={() => setPreview(false)}>{t('Write')}</button>
+            <button className={preview ? 'on' : ''} style={{ flex: 1 }} onClick={() => setPreview(true)}>{t('Preview')}</button>
           </div>
         )}
         {node.notesFmt === 'md' && preview ? (
@@ -275,24 +276,24 @@ function NodePanel({ node }: { node: MindNode }) {
             rows={4}
             dir="auto"
             style={{ resize: 'vertical', minHeight: 84 }}
-            placeholder={node.notesFmt === 'md' ? '## Heading, - list, `code`, $x^2$ …' : 'Write details, context, links…'}
+            placeholder={node.notesFmt === 'md' ? t('## Heading, - list, `code`, $x^2$ …') : t('Write details, context, links…')}
             value={node.notes ?? ''}
             onChange={(e) => commit((d) => void (d.nodes[node.id].notes = e.target.value || undefined), { coalesce: `notes:${node.id}` })}
           />
         )}
       </Section>
 
-      <Section title="Files" right={node.attachments?.length ? <span className="text-[12px] tabular-nums text-muted">{node.attachments.length}</span> : null}>
+      <Section title={t('Files')} right={node.attachments?.length ? <span className="text-[12px] tabular-nums text-muted">{node.attachments.length}</span> : null}>
         <AttachmentList nodeId={node.id} items={node.attachments ?? []} />
       </Section>
 
-      <Section title="Map link">
+      <Section title={t('Map link')}>
         <MapLinkFields node={node} />
-        <div className="label mb-1.5 mt-3.5">Linked from</div>
+        <div className="label mb-1.5 mt-3.5">{t('Linked from')}</div>
         <Backlinks nodeId={node.id} />
       </Section>
 
-      <Section title="Link" right={node.link ? <button className="btn icon" style={{ width: 24, height: 24 }} aria-label="Open link" onClick={() => void openExternal(node.link!)}><ExternalLink size={14} /></button> : null}>
+      <Section title={t('Link')} right={node.link ? <button className="btn icon" style={{ width: 24, height: 24 }} aria-label={t('Open link')} onClick={() => void openExternal(node.link!)}><ExternalLink size={14} /></button> : null}>
         <div className="relative">
           <Link2 size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
           <input className="field" style={{ paddingLeft: 30 }} placeholder="https://…" value={node.link ?? ''} spellCheck={false}
@@ -300,7 +301,7 @@ function NodePanel({ node }: { node: MindNode }) {
         </div>
       </Section>
 
-      <Section title="Image" right={node.image ? <button className="text-[12px] text-muted hover:text-ink" onClick={() => commit((d) => T.setNodeImage(d, node.id, undefined))}>Remove</button> : null}>
+      <Section title={t('Image')} right={node.image ? <button className="text-[12px] text-muted hover:text-ink" onClick={() => commit((d) => T.setNodeImage(d, node.id, undefined))}>{t('Remove')}</button> : null}>
         {node.image ? (
           <img src={node.image.src} alt="" className="max-h-40 w-full rounded-lg border border-line object-contain" />
         ) : (
@@ -308,13 +309,13 @@ function NodePanel({ node }: { node: MindNode }) {
             onClick={async () => attachImage((await pickFile('image/*'))[0])}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); void attachImage(e.dataTransfer.files[0]) }}>
-            <ImagePlus size={15} /> Add image
+            <ImagePlus size={15} /> {t('Add image')}
           </button>
         )}
-        <p className="mt-1.5 text-[11.5px] text-muted">You can also paste an image or drop one onto the map.</p>
+        <p className="mt-1.5 text-[11.5px] text-muted">{t('You can also paste an image or drop one onto the map.')}</p>
       </Section>
 
-      <Section title="Checklist" right={total ? <span className="text-[12px] tabular-nums text-muted">{done}/{total}</span> : null}>
+      <Section title={t('Checklist')} right={total ? <span className="text-[12px] tabular-nums text-muted">{done}/{total}</span> : null}>
         {total > 0 && (
           <div className="mb-2.5 h-1.5 overflow-hidden rounded-full bg-hover">
             <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${(done / total) * 100}%` }} />
@@ -328,7 +329,7 @@ function NodePanel({ node }: { node: MindNode }) {
               <input className="flex-1 bg-transparent py-1 text-[13px] outline-none" style={{ textDecoration: c.done ? 'line-through' : undefined, opacity: c.done ? 0.55 : 1 }}
                 value={c.text}
                 onChange={(e) => commit((d) => { const it = d.nodes[node.id].checklist?.find((x) => x.id === c.id); if (it) it.text = e.target.value }, { coalesce: `check:${c.id}` })} />
-              <button className="btn icon opacity-0 group-hover:opacity-100 focus-visible:opacity-100" style={{ width: 24, height: 24 }} aria-label="Remove item"
+              <button className="btn icon opacity-0 group-hover:opacity-100 focus-visible:opacity-100" style={{ width: 24, height: 24 }} aria-label={t('Remove item')}
                 onClick={() => commit((d) => { const n = d.nodes[node.id]; n.checklist = n.checklist?.filter((x) => x.id !== c.id); if (!n.checklist?.length) delete n.checklist })}>
                 <Trash2 size={13} />
               </button>
@@ -336,14 +337,14 @@ function NodePanel({ node }: { node: MindNode }) {
           ))}
         </ul>
         <form className="mt-2 flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (newItem.trim()) { commit((d) => void T.addChecklistItem(d, node.id, newItem.trim())); setNewItem('') } }}>
-          <input className="field" placeholder="Add an item…" value={newItem} onChange={(e) => setNewItem(e.target.value)} />
-          <button className="btn icon bordered" type="submit" aria-label="Add item" disabled={!newItem.trim()}><Plus size={15} /></button>
+          <input className="field" placeholder={t('Add an item…')} value={newItem} onChange={(e) => setNewItem(e.target.value)} />
+          <button className="btn icon bordered" type="submit" aria-label={t('Add item')} disabled={!newItem.trim()}><Plus size={15} /></button>
         </form>
       </Section>
 
-      <Section title="Links between nodes" right={<button className="text-[12px] text-accent hover:underline" onClick={() => { setConnectFrom(node.id); toast('Click the node to link to · Esc to cancel') }}>Link to…</button>}>
+      <Section title={t('Links between nodes')} right={<button className="text-[12px] text-accent hover:underline" onClick={() => { setConnectFrom(node.id); toast(t('Click the node to link to · Esc to cancel')) }}>{t('Link to…')}</button>}>
         {related.length === 0 ? (
-          <p className="text-[12px] text-muted">Draw a dashed line between ideas that are related but not parent and child.</p>
+          <p className="text-[12px] text-muted">{t('Draw a dashed line between ideas that are related but not parent and child.')}</p>
         ) : (
           <ul className="space-y-1">
             {related.map((r) => {
@@ -351,17 +352,17 @@ function NodePanel({ node }: { node: MindNode }) {
               return (
                 <Fragment key={r.id}>
                 <li className="flex items-center gap-2 text-[13px]">
-                  <span className="flex-1 truncate">{r.from === node.id ? '→' : '←'} {other?.text || 'New idea'}</span>
-                  <button className="btn icon" style={{ width: 24, height: 24 }} aria-label="Remove link" onClick={() => commit((d) => T.removeRelation(d, r.id))}><X size={13} /></button>
+                  <span className="flex-1 truncate">{r.from === node.id ? '→' : '←'} {other?.text || t('New idea')}</span>
+                  <button className="btn icon" style={{ width: 24, height: 24 }} aria-label={t('Remove link')} onClick={() => commit((d) => T.removeRelation(d, r.id))}><X size={13} /></button>
                 </li>
                 <li className="-mt-0.5 mb-2 flex items-center gap-1.5 pl-5">
-                  <input className="field" style={{ height: 28, flex: 1, minWidth: 0 }} dir="auto" placeholder="Label" aria-label="Link label" value={r.label ?? ''}
+                  <input className="field" style={{ height: 28, flex: 1, minWidth: 0 }} dir="auto" placeholder={t('Label')} aria-label={t('Link label')} value={r.label ?? ''}
                     onChange={(e) => commit((d) => T.updateRelation(d, r.id, { label: e.target.value }), { coalesce: `rel:${r.id}` })} />
-                  <select className="field" style={{ height: 28, width: 62, padding: '0 4px' }} aria-label="Arrow" value={r.arrow ?? 'end'}
+                  <select className="field" style={{ height: 28, width: 62, padding: '0 4px' }} aria-label={t('Arrow')} value={r.arrow ?? 'end'}
                     onChange={(e) => commit((d) => T.updateRelation(d, r.id, { arrow: e.target.value as Relation['arrow'] }))}>
                     <option value="end">→</option><option value="both">↔</option><option value="none">—</option>
                   </select>
-                  <select className="field" style={{ height: 28, width: 62, padding: '0 4px' }} aria-label="Line style" value={r.dash ?? 'dashed'}
+                  <select className="field" style={{ height: 28, width: 62, padding: '0 4px' }} aria-label={t('Line style')} value={r.dash ?? 'dashed'}
                     onChange={(e) => commit((d) => T.updateRelation(d, r.id, { dash: e.target.value as Relation['dash'] }))}>
                     <option value="dashed">- -</option><option value="solid">——</option><option value="dotted">···</option>
                   </select>
@@ -392,83 +393,83 @@ function MapPanel() {
   const dark = useUi((s) => s.dark)
   return (
     <>
-      <Section title="Layout">
+      <Section title={t('Layout')}>
         <div className="grid grid-cols-3 gap-1.5">
           {LAYOUTS.map((l) => (
-            <button key={l.id} onClick={() => setLayout(l.id)} title={l.name}
+            <button key={l.id} onClick={() => setLayout(l.id)} title={t(l.name)}
               className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-[11px] transition-colors ${doc.layout === l.id ? 'border-accent bg-active text-accent' : 'border-line hover:bg-hover'}`}>
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={layoutGlyph[l.id]} /></svg>
-              {l.name.replace(/ \(.*\)/, '')}
+              {t(l.name.replace(/ \(.*\)/, ''))}
             </button>
           ))}
         </div>
       </Section>
-      <Section title="Lines">
+      <Section title={t('Lines')}>
         <div className="seg w-full">
           {EDGES.map((e) => (
-            <button key={e.id} style={{ flex: 1 }} className={doc.edge === e.id ? 'on' : ''} onClick={() => setEdge(e.id)}>{e.name}</button>
+            <button key={e.id} style={{ flex: 1 }} className={doc.edge === e.id ? 'on' : ''} onClick={() => setEdge(e.id)}>{t(e.name)}</button>
           ))}
         </div>
       </Section>
-      <Section title="Colour theme">
+      <Section title={t('Colour theme')}>
         <div className="grid grid-cols-2 gap-1.5">
-          {THEMES.map((t) => (
-            <button key={t.id} onClick={() => setMapTheme(t.id)}
-              className={`flex items-center gap-2 rounded-xl border p-2 text-left text-[12.5px] transition-colors ${doc.themeId === t.id ? 'border-accent bg-active' : 'border-line hover:bg-hover'}`}>
+          {THEMES.map((th) => (
+            <button key={th.id} onClick={() => setMapTheme(th.id)}
+              className={`flex items-center gap-2 rounded-xl border p-2 text-left text-[12.5px] transition-colors ${doc.themeId === th.id ? 'border-accent bg-active' : 'border-line hover:bg-hover'}`}>
               <span className="flex -space-x-1">
-                {(dark ? t.dark : t.light).slice(0, 4).map((c, i) => (
+                {(dark ? th.dark : th.light).slice(0, 4).map((c, i) => (
                   <span key={i} className="h-4 w-4 rounded-full ring-2 ring-[var(--panel-solid)]" style={{ background: c }} />
                 ))}
               </span>
-              {t.name}
+              {t(th.name)}
             </button>
           ))}
         </div>
       </Section>
       <Section
-        title="Custom colours"
-        right={doc.customTheme ? <button className="text-[12px] text-muted hover:text-ink" onClick={() => commit((d) => void delete d.customTheme)}>Reset</button> : null}
+        title={t('Custom colours')}
+        right={doc.customTheme ? <button className="text-[12px] text-muted hover:text-ink" onClick={() => commit((d) => void delete d.customTheme)}>{t('Reset')}</button> : null}
       >
         {doc.customTheme ? (
-          <div className="grid grid-cols-8 gap-1.5" role="group" aria-label="Custom palette">
+          <div className="grid grid-cols-8 gap-1.5" role="group" aria-label={t('Custom palette')}>
             {doc.customTheme.map((c, i) => (
-              <input key={i} type="color" aria-label={`Colour ${i + 1}`} value={c} className="h-7 w-full cursor-pointer rounded-md border border-line bg-transparent p-0"
+              <input key={i} type="color" aria-label={t('Colour {number}', { number: i + 1 })} value={c} className="h-7 w-full cursor-pointer rounded-md border border-line bg-transparent p-0"
                 onChange={(e) => commit((d) => void (d.customTheme && (d.customTheme[i] = e.target.value)), { coalesce: `palette:${i}` })} />
             ))}
           </div>
         ) : (
-          <button className="btn bordered w-full" onClick={() => commit((d) => void (d.customTheme = [...resolveTheme(d).light]))}>Edit the eight colours</button>
+          <button className="btn bordered w-full" onClick={() => commit((d) => void (d.customTheme = [...resolveTheme(d).light]))}>{t('Edit the eight colours')}</button>
         )}
-        <p className="mt-1.5 text-[11.5px] text-muted">The first two colours colour the central idea.</p>
+        <p className="mt-1.5 text-[11.5px] text-muted">{t('The first two colours colour the central idea.')}</p>
       </Section>
-      <Section title="Font">
-        <select className="field" aria-label="Map font" value={doc.font ?? 'inter'} onChange={(e) => setFont(e.target.value as FontId)}>
-          {FONT_CHOICES.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+      <Section title={t('Font')}>
+        <select className="field" aria-label={t('Map font')} value={doc.font ?? 'inter'} onChange={(e) => setFont(e.target.value as FontId)}>
+          {FONT_CHOICES.map((f) => <option key={f.id} value={f.id}>{t(f.name)}</option>)}
         </select>
       </Section>
-      <Section title="Direction">
-        <div className="seg w-full" role="group" aria-label="Map direction">
-          <button style={{ flex: 1 }} className={doc.dir !== 'rtl' ? 'on' : ''} onClick={() => setDirection('ltr')}>Left to right</button>
-          <button style={{ flex: 1 }} className={doc.dir === 'rtl' ? 'on' : ''} onClick={() => setDirection('rtl')}>Right to left</button>
+      <Section title={t('Direction')}>
+        <div className="seg w-full" role="group" aria-label={t('Map direction')}>
+          <button style={{ flex: 1 }} className={doc.dir !== 'rtl' ? 'on' : ''} onClick={() => setDirection('ltr')}>{t('Left to right')}</button>
+          <button style={{ flex: 1 }} className={doc.dir === 'rtl' ? 'on' : ''} onClick={() => setDirection('rtl')}>{t('Right to left')}</button>
         </div>
-        <p className="mt-1.5 text-[11.5px] text-muted">Right to left mirrors the whole map, for Persian, Arabic and Hebrew.</p>
+        <p className="mt-1.5 text-[11.5px] text-muted">{t('Right to left mirrors the whole map, for Persian, Arabic and Hebrew.')}</p>
       </Section>
-      <Section title="Background">
+      <Section title={t('Background')}>
         <div className="seg w-full">
           {BGS.map((b) => (
-            <button key={b.id} style={{ flex: 1 }} className={doc.bg === b.id ? 'on' : ''} onClick={() => setBg(b.id)}>{b.name}</button>
+            <button key={b.id} style={{ flex: 1 }} className={doc.bg === b.id ? 'on' : ''} onClick={() => setBg(b.id)}>{t(b.name)}</button>
           ))}
         </div>
       </Section>
-      <Section title="Linked from">
+      <Section title={t('Linked from')}>
         <Backlinks />
       </Section>
-      <Section title="About this map">
+      <Section title={t('About this map')}>
         <dl className="grid grid-cols-2 gap-y-1 text-[12.5px]">
-          <dt className="text-muted">Ideas</dt><dd className="text-right tabular-nums">{Object.keys(doc.nodes).length}</dd>
-          <dt className="text-muted">Links</dt><dd className="text-right tabular-nums">{doc.relations.length}</dd>
-          <dt className="text-muted">Created</dt><dd className="text-right">{new Date(doc.meta.createdAt).toLocaleDateString()}</dd>
-          <dt className="text-muted">Edited</dt><dd className="text-right">{new Date(doc.meta.updatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</dd>
+          <dt className="text-muted">{t('Ideas')}</dt><dd className="text-right tabular-nums">{Object.keys(doc.nodes).length}</dd>
+          <dt className="text-muted">{t('Links')}</dt><dd className="text-right tabular-nums">{doc.relations.length}</dd>
+          <dt className="text-muted">{t('Created')}</dt><dd className="text-right">{new Date(doc.meta.createdAt).toLocaleDateString()}</dd>
+          <dt className="text-muted">{t('Edited')}</dt><dd className="text-right">{new Date(doc.meta.updatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</dd>
         </dl>
       </Section>
     </>

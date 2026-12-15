@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { t } from '../i18n'
 import { navigate } from '../core/layout'
 import { inTextField, handleCopy, handlePaste } from '../state/clipboard'
 import {
@@ -41,7 +42,7 @@ export function useEditorHotkeys() {
           case 'e': e.preventDefault(); ui.setExport(true); return
           case 'i': e.preventDefault(); ui.toggleInspector(); return
           case 'o': if (e.shiftKey) { e.preventDefault(); ui.toggleOutline() } return
-          case 's': e.preventDefault(); void flushSave().then(() => toast('Saved', 'success')); return
+          case 's': e.preventDefault(); void flushSave().then(() => toast(t('Saved'), 'success')); return
           case '0': e.preventDefault(); fitCurrent(); return
           case '1': e.preventDefault(); resetZoom(); return
           case '=': case '+': e.preventDefault(); zoomBy(1.25); return
@@ -63,7 +64,7 @@ export function useEditorHotkeys() {
         case 'Tab': e.preventDefault(); addChild(); return
         case 'Enter': e.preventDefault(); addSibling(e.shiftKey); return
         case 'F2': e.preventDefault(); startEdit(); return
-        case 'F5': e.preventDefault(); if (!startPresentation(e.shiftKey ? 'branch' : 'node')) toast('Add some ideas to present first'); return
+        case 'F5': e.preventDefault(); if (!startPresentation(e.shiftKey ? 'branch' : 'node')) toast(t('Add some ideas to present first')); return
         case 'Delete': case 'Backspace': e.preventDefault(); deleteSelection(); return
         case ' ': e.preventDefault(); toggleCollapse(); return
         case '?': e.preventDefault(); ui.setHelp(true); return

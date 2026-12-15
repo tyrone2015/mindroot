@@ -108,6 +108,45 @@ describe('XMind', () => {
     expect(texts(d)).toEqual(['Old root', 'Old child'])
   })
 
+  it('reads XMind task-progress markers into progress rings', async () => {
+    const withMarkers = [
+      {
+        rootTopic: {
+          title: 'Root',
+          children: {
+            attached: [
+              { title: 'Quarter', markers: [{ markerId: 'task-quarter' }] },
+              { title: 'Half', markers: [{ markerId: 'priority-1' }, { markerId: 'task-half' }] },
+              { title: 'Three quarters', markers: [{ markerId: 'task-3quar' }] },
+              { title: 'Done', markers: [{ markerId: 'task-done' }] },
+              { title: 'Odd step', markers: [{ markerId: 'task-oct' }] },
+              { title: 'Paused', markers: [{ markerId: 'task-pause' }] },
+            ],
+          },
+        },
+      },
+    ]
+    const d = await fromXmind(zip({ 'content.json': JSON.stringify(withMarkers) }))
+    expect(byText(d, 'Quarter').progress).toBe(25)
+    expect(byText(d, 'Half').progress).toBe(50)
+    expect(byText(d, 'Three quarters').progress).toBe(75)
+    expect(byText(d, 'Done').progress).toBe(100)
+    expect(byText(d, 'Odd step').progress).toBeUndefined()
+    expect(byText(d, 'Paused').progress).toBeUndefined()
+    clean(d)
+  })
+
+  it('reads markers from the older content.xml format', async () => {
+    const xml =
+      '<xmap-content><sheet><topic><title>Root</title><children><topics type="attached">' +
+      '<topic><title>Quarter</title><marker-refs><marker-ref marker-id="task-quarter"/></marker-refs></topic>' +
+      '<topic><title>Done</title><marker-refs><marker-ref marker-id="task-done"/></marker-refs></topic>' +
+      '</topics></children></topic></sheet></xmap-content>'
+    const d = await fromXmind(zip({ 'content.xml': xml }))
+    expect(byText(d, 'Quarter').progress).toBe(25)
+    expect(byText(d, 'Done').progress).toBe(100)
+  })
+
   it('rejects a zip with no map and bytes that are not a zip', async () => {
     await expect(fromXmind(zip({ 'readme.txt': 'x' }))).rejects.toThrow(/XMind/)
     await expect(fromXmind(new Uint8Array([1, 2, 3, 4]))).rejects.toThrow(/XMind|zip/i)

@@ -1,6 +1,7 @@
 import * as Y from 'yjs'
 import { WebsocketProvider } from 'y-websocket'
 import { create } from 'zustand'
+import { t } from '../../../i18n'
 import type { MapDoc } from '../../../core/types'
 import { useDoc } from '../../../state/doc'
 import { usePresence, type Peer } from '../../../state/presence'
@@ -65,18 +66,18 @@ export class Session {
     this.provider.on('status', ({ status }: { status: string }) => {
       if (this.disposed) return
       if (status === 'connected') setState({ status: this.ready ? 'live' : 'connecting', message: '' })
-      else if (useCollab.getState().status !== 'denied') setState({ status: 'offline', message: 'You are offline. Your edits are kept and will be shared when the connection returns.' })
+      else if (useCollab.getState().status !== 'denied') setState({ status: 'offline', message: t('You are offline. Your edits are kept and will be shared when the connection returns.') })
     })
     this.provider.on('connection-close', (e: CloseEvent | null) => {
       if (this.disposed || !e) return
       if (e.code === 4401) {
         this.provider.shouldConnect = false // do not keep retrying with a wrong secret
-        setState({ status: 'denied', message: 'The server did not accept the secret. Check it in Settings → Live collaboration.' })
+        setState({ status: 'denied', message: t('The server did not accept the secret. Check it in Settings → Live collaboration.') })
       } else if (e.code === 4429) {
         this.provider.shouldConnect = false
-        setState({ status: 'error', message: 'The server is full (too many people or maps). Try again later.' })
+        setState({ status: 'error', message: t('The server is full (too many people or maps). Try again later.') })
       } else if (e.code === 1009) {
-        setState({ status: 'error', message: 'A change was too large for the server and was not shared.' })
+        setState({ status: 'error', message: t('A change was too large for the server and was not shared.') })
       }
     })
     this.provider.on('sync', (synced: boolean) => {
@@ -147,7 +148,7 @@ export class Session {
     // who is here, and what they have selected
     const aw = this.provider.awareness
     const color = COLORS[this.ydoc.clientID % COLORS.length]
-    aw.setLocalStateField('user', { name: name || 'Guest', color })
+    aw.setLocalStateField('user', { name: name || t('Guest'), color })
     aw.setLocalStateField('selection', [...useDoc.getState().selection])
     const unsubSel = useDoc.subscribe((s, prev) => {
       if (s.selection !== prev.selection) aw.setLocalStateField('selection', [...s.selection])
@@ -158,7 +159,7 @@ export class Session {
       aw.getStates().forEach((st, id) => {
         const u = (st as { user?: { name?: string; color?: string }; selection?: string[] })
         if (id === this.ydoc.clientID || !u.user) return
-        peers.push({ id, name: u.user.name ?? 'Guest', color: u.user.color ?? '#64748b', selection: Array.isArray(u.selection) ? u.selection.filter((x) => typeof x === 'string') : [] })
+        peers.push({ id, name: u.user.name ?? t('Guest'), color: u.user.color ?? '#64748b', selection: Array.isArray(u.selection) ? u.selection.filter((x) => typeof x === 'string') : [] })
       })
       usePresence.setState({ peers })
       setState({ others: peers.length })

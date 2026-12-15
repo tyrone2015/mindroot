@@ -1,13 +1,14 @@
 import { uid } from './ids'
 import { isDueDate } from './tasks'
 import { createDoc, orderedIds } from './tree'
-import { SCHEMA_VERSION, type Group, type MapDoc, type MindNode, type Summary } from './types'
+import { PROGRESS_STEPS, SCHEMA_VERSION, type Group, type MapDoc, type MindNode, type NodeProgress, type Summary } from './types'
 
 export interface OutNode {
   text: string
   notes?: string
   link?: string
   checklist?: { text: string; done: boolean }[]
+  progress?: NodeProgress
   collapsed?: boolean
   /** `#rrggbb` */
   color?: string
@@ -105,6 +106,7 @@ export function buildOutlineDoc(forest: OutNode[], fallbackTitle = 'Imported map
     if (o.color && /^#[0-9a-fA-F]{6}$/.test(o.color)) n.color = o.color
     if (isRootChild && o.side) n.side = o.side
     if (o.tags?.length) n.tags = [...o.tags]
+    if (o.progress !== undefined && PROGRESS_STEPS.includes(o.progress)) n.progress = o.progress
     if (o.ref !== undefined) idByRef.set(o.ref, n.id)
   }
   const build = (parentId: string, o: OutNode) => {
@@ -162,7 +164,11 @@ export function sanitizeDoc(raw: unknown): MapDoc {
   }
   const nodes: Record<string, MindNode> = {}
   const seen = new Set<string>()
-  const visit = (id: string, parentId: string | null) => {
+  // A hostile file can chain tens of thousands of nodes; recursion without a limit would end in
+  // a stack overflow (the whole app is one process). Tree depth beyond MAX_DEPTH is dropped.
+  const MAX_DEPTH = 512
+  const visit = (id: string, parentId: string | null, depth = 0) => {
+    if (depth > MAX_DEPTH) return
     const src = r.nodes![id]
     if (!src || seen.has(id)) return
     seen.add(id)
@@ -171,7 +177,7 @@ export function sanitizeDoc(raw: unknown): MapDoc {
     for (const c of Array.isArray(src.children) ? src.children : []) {
       if (typeof c === 'string' && r.nodes![c] && !seen.has(c)) {
         n.children.push(c)
-        visit(c, id)
+        visit(c, id, depth + 1)
       }
     }
     n.children = n.children.filter((c) => nodes[c])
@@ -226,6 +232,10 @@ export function sanitizeDoc(raw: unknown): MapDoc {
 
 const FONTS = ['inter', 'vazirmatn', 'serif', 'mono']
 const HEX = /^#[0-9a-fA-F]{6}$/
+/** The only image sources a map may hold: raster data URLs (the vault stores the bytes as assets). */
+const DATA_IMAGE = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/
+/** In a saved file an image is a reference to a vault asset: the SHA-256 name plus a raster extension. */
+const ASSET_IMAGE = /^[a-f0-9]{64}\.(?:png|jpg|jpeg|webp|gif)$/
 const isPos = (p: unknown): p is { x: number; y: number } =>
   !!p && typeof p === 'object' && Number.isFinite((p as { x: unknown }).x) && Number.isFinite((p as { y: unknown }).y)
 
@@ -239,6 +249,20 @@ function cleanNodeFields(n: MindNode) {
   } else delete o.tags
   if (typeof n.due !== 'string' || !isDueDate(n.due)) delete o.due
   if (typeof n.done !== 'boolean') delete o.done
+  if (n.progress === undefined || !PROGRESS_STEPS.includes(n.progress as 25)) delete o.progress
+  // An image must be a picture we can actually store and show: a raster data: URL (never a URL to a
+  // remote host, which would turn a shared map into a tracking beacon) with sane dimensions.
+  {
+    const img = n.image as unknown as Record<string, unknown> | undefined
+    const okSrc = !!img && typeof img.src === 'string' && DATA_IMAGE.test(img.src)
+    const okAsset = !!img && typeof img.asset === 'string' && ASSET_IMAGE.test(img.asset)
+    const okSize = !!img && Number.isFinite(img.w) && Number.isFinite(img.h) && (img.w as number) > 0 && (img.h as number) > 0
+      && (img.w as number) <= 16384 && (img.h as number) <= 16384
+    if (img && typeof img === 'object' && okSize && okSrc) n.image = { src: img.src as string, w: img.w as number, h: img.h as number }
+    // A saved file (or a merge result) refers to an asset file instead of holding the bytes inline.
+    else if (img && typeof img === 'object' && okSize && okAsset) n.image = { asset: img.asset as string, w: img.w as number, h: img.h as number } as unknown as MindNode['image']
+    else delete o.image
+  }
   if (!n.mapLink || typeof n.mapLink.mapId !== 'string' || !n.mapLink.mapId) delete o.mapLink
   else if (n.mapLink.nodeId !== undefined && typeof n.mapLink.nodeId !== 'string') n.mapLink = { mapId: n.mapLink.mapId }
   if (Array.isArray(n.attachments)) {

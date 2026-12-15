@@ -1,9 +1,20 @@
+import { t } from '../../../i18n'
 import { connectRemote, syncOnce, type GitOut, type SyncDeps, type SyncResult } from '../../../sync/engine'
 import type { PluginContext } from '../../types'
 import { DEFAULTS, useSync, type SyncSettings } from './state'
 
 const DEBOUNCE_MS = 30_000
 const STARTUP_DELAY_MS = 3_000
+
+/** A short, stable alias for a device name (FNV-1a). Same host → same alias, hostname not leaked. */
+export function deviceAlias(name: string): string {
+  let h = 0x811c9dc5
+  for (let i = 0; i < name.length; i++) {
+    h ^= name.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  return `device-${(h >>> 0).toString(16).padStart(8, '0')}`
+}
 
 export function isValidRemote(url: string): boolean {
   const u = url.trim()
@@ -28,8 +39,8 @@ export class SyncController {
     useSync.setState({ settings, gitMissing: !gitOk, vaultPath, loaded: true, phase: settings.enabled && settings.remoteUrl && gitOk ? 'idle' : 'off' })
     this.ctx.events.on('doc:saved', () => this.onSaved())
     this.ctx.events.on('app:before-quit', () => this.onQuit())
-    this.ctx.commands.register({ id: 'sync-now', title: 'Sync now', run: () => void this.sync('manual') })
-    this.ctx.commands.register({ id: 'settings', title: 'Git sync settings…', run: () => this.ctx.ui.openSettings() })
+    this.ctx.commands.register({ id: 'sync-now', title: t('Sync now'), run: () => void this.sync('manual') })
+    this.ctx.commands.register({ id: 'settings', title: t('Git sync settings…'), run: () => this.ctx.ui.openSettings() })
     if (this.active()) {
       this.reschedule()
       setTimeout(() => void this.sync('startup'), STARTUP_DELAY_MS)
@@ -77,8 +88,8 @@ export class SyncController {
   async connect(url: string, branch: string): Promise<SyncResult | null> {
     const clean = url.trim()
     const br = branch.trim() || 'main'
-    if (!isValidRemote(clean)) throw new Error('Enter a Git address like git@github.com:you/vault.git or https://github.com/you/vault.git')
-    if (!/^[\w./-]+$/.test(br) || br.startsWith('-')) throw new Error('The branch name has characters Git does not allow.')
+    if (!isValidRemote(clean)) throw new Error(t('Enter a Git address like git@github.com:you/vault.git or https://github.com/you/vault.git'))
+    if (!/^[\w./-]+$/.test(br) || br.startsWith('-')) throw new Error(t('The branch name has characters Git does not allow.'))
     // A vault uses one sync provider: cloud sync goes off (its account stays signed in).
     await (await import('../cloud/controller')).disableCloudSync()
     await this.invoke('git_ensure_repo', { branch: br })
@@ -110,7 +121,9 @@ export class SyncController {
   }
 
   private async deps(): Promise<SyncDeps> {
-    const device = await this.invoke<string>('device_name').catch(() => 'this device')
+    // The computer's hostname never goes into a shared repository: commits carry a short, stable
+    // alias instead, so history shows which device synced without revealing its name.
+    const device = deviceAlias(await this.invoke<string>('device_name').catch(() => 'this device'))
     return {
       device,
       git: async (args): Promise<GitOut> => {
@@ -134,7 +147,7 @@ export class SyncController {
     } catch (e) {
       res = { ok: false, error: e instanceof Error ? e.message : String(e), committed: false, pulled: false, pushed: false, merged: 0, conflicts: 0, rescued: 0, copies: 0, changedMapIds: [] }
     }
-    useSync.setState({ phase: res.ok ? 'idle' : 'error', error: res.ok ? null : (res.error ?? 'Sync failed'), lastResult: res, lastSyncAt: res.ok ? Date.now() : useSync.getState().lastSyncAt })
+    useSync.setState({ phase: res.ok ? 'idle' : 'error', error: res.ok ? null : (res.error ?? t('Sync failed')), lastResult: res, lastSyncAt: res.ok ? Date.now() : useSync.getState().lastSyncAt })
     await this.afterSync(res, reason)
     return res
   }
@@ -142,7 +155,7 @@ export class SyncController {
   private async afterSync(res: SyncResult, reason: string) {
     const manual = reason === 'manual'
     if (!res.ok) {
-      if (manual) this.ctx.ui.toast(res.error ?? 'Sync failed', 'error')
+      if (manual) this.ctx.ui.toast(res.error ?? t('Sync failed'), 'error')
       return
     }
     if (res.changedMapIds.length) {
@@ -151,11 +164,19 @@ export class SyncController {
       if (open && res.changedMapIds.includes(open)) await this.ctx.docs.reloadOpen()
     }
     const n = res.changedMapIds.length
-    if (res.conflicts > 0) this.ctx.ui.toast(`Merged changes from another device. ${res.conflicts} edit${res.conflicts > 1 ? 's' : ''} overlapped; the newer one was kept.`, 'info')
-    if (res.copies > 0) this.ctx.ui.toast(`${res.copies} map${res.copies > 1 ? 's' : ''} could not be merged and were saved as “conflict copy”.`, 'info')
-    if (res.rescued > 0) this.ctx.ui.toast(`${res.rescued} idea${res.rescued > 1 ? 's' : ''} moved to the central idea after a conflicting move.`, 'info')
-    if (manual) this.ctx.ui.toast(n ? `Synced. ${n} map${n > 1 ? 's' : ''} updated from the repository.` : res.pushed || res.committed ? 'Synced. Your changes are in the repository.' : 'Already up to date.', 'success')
-    else if (n) this.ctx.ui.toast(`Synced. ${n} map${n > 1 ? 's' : ''} updated from another device.`, 'success')
+    if (res.conflicts > 0) this.ctx.ui.toast(t('Merged changes from another device. {count} {edits} overlapped; the newer one was kept.', { count: res.conflicts, edits: res.conflicts > 1 ? t('edits') : t('edit') }), 'info')
+    if (res.copies > 0) this.ctx.ui.toast(t('{count} {maps} could not be merged and were saved as “conflict copy”.', { count: res.copies, maps: res.copies > 1 ? t('maps') : t('map') }), 'info')
+    if (res.rescued > 0) this.ctx.ui.toast(t('{count} {ideas} moved to the central idea after a conflicting move.', { count: res.rescued, ideas: res.rescued > 1 ? t('ideas') : t('idea') }), 'info')
+    if (manual)
+      this.ctx.ui.toast(
+        n
+          ? t('Synced. {count} {maps} updated from the repository.', { count: n, maps: n > 1 ? t('maps') : t('map') })
+          : res.pushed || res.committed
+            ? t('Synced. Your changes are in the repository.')
+            : t('Already up to date.'),
+        'success',
+      )
+    else if (n) this.ctx.ui.toast(t('Synced. {count} {maps} updated from another device.', { count: n, maps: n > 1 ? t('maps') : t('map') }), 'success')
   }
 }
 

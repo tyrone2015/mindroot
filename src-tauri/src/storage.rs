@@ -12,13 +12,18 @@
 //! Maps written by older versions (`maps/<id>.json`, one JSON document) are still read and
 //! are replaced by a `.jsonl` file on the next save. Writes are atomic (temp file + rename).
 
+use std::collections::HashMap;
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use tauri::ipc::{InvokeBody, Request, Response};
-use tauri::{AppHandle, Manager, Runtime};
+use tauri::{AppHandle, Manager, Runtime, State};
+use tauri_plugin_dialog::DialogExt;
 
 pub type CmdResult<T> = Result<T, String>;
 
@@ -321,15 +326,68 @@ pub fn load_asset<R: Runtime>(app: AppHandle<R>, name: String) -> CmdResult<Resp
     fs::read(paths(&app)?.assets().join(name)).map(Response::new).map_err(|e| e.to_string())
 }
 
-/// Writes raw bytes (PNG/PDF/...) to a path chosen in the save dialog. The path comes in the
-/// `path` header (URI-encoded) so big binaries are not serialised as JSON number arrays.
-#[tauri::command]
-pub fn save_bytes(request: Request<'_>) -> CmdResult<()> {
-    let InvokeBody::Raw(bytes) = request.body() else { return Err("expected a raw body".into()) };
-    let encoded = request.headers().get("path").and_then(|v| v.to_str().ok()).ok_or("missing path header")?;
-    atomic_write(Path::new(&percent_decode(encoded)?), bytes)
+/// Paths the user chose in the native save dialog, kept here and never exposed to the front end.
+/// A page script (and so an installed plugin) can only write to a path the user picked: the dialog
+/// returns a one-time token and `save_bytes` accepts nothing else.
+#[derive(Default)]
+pub struct SaveTokens {
+    next: AtomicU64,
+    paths: Mutex<HashMap<String, PathBuf>>,
 }
 
+impl SaveTokens {
+    /// Remember a chosen path and hand back a one-time token. Public so the IPC test can act as
+    /// the dialog without opening a window.
+    pub fn allow(&self, path: &Path) -> String {
+        let mut h = Sha256::new();
+        h.update(std::process::id().to_le_bytes());
+        h.update(self.next.fetch_add(1, Ordering::Relaxed).to_le_bytes());
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        h.update(nanos.to_le_bytes());
+        h.update(path.to_string_lossy().as_bytes());
+        let token: String = h.finalize().iter().take(16).map(|b| format!("{b:02x}")).collect();
+        self.paths.lock().unwrap().insert(token.clone(), path.to_path_buf());
+        token
+    }
+
+    fn take(&self, token: &str) -> Option<PathBuf> {
+        self.paths.lock().unwrap().remove(token)
+    }
+}
+
+/// Ask the user where to save, and return a one-time token for that path (or None if cancelled).
+#[tauri::command]
+pub async fn pick_save_path<R: Runtime>(
+    app: AppHandle<R>,
+    default_name: String,
+    label: String,
+    extensions: Vec<String>,
+    tokens: State<'_, SaveTokens>,
+) -> CmdResult<Option<String>> {
+    let mut builder = app.dialog().file().set_file_name(default_name);
+    let exts: Vec<&str> = extensions.iter().map(|s| s.as_str()).collect();
+    if !exts.is_empty() {
+        builder = builder.add_filter(label, &exts);
+    }
+    let Some(file) = builder.blocking_save_file() else { return Ok(None) };
+    let Some(path) = file.as_path() else { return Err("The chosen location is not a local path".into()) };
+    Ok(Some(tokens.allow(path)))
+}
+
+/// Writes raw bytes (PNG/PDF/...) to the path the user picked in the save dialog. The one-time
+/// token comes in the `token` header; a path can no longer be passed from the web view.
+#[tauri::command]
+pub fn save_bytes(request: Request<'_>, tokens: State<'_, SaveTokens>) -> CmdResult<()> {
+    let InvokeBody::Raw(bytes) = request.body() else { return Err("expected a raw body".into()) };
+    let token = request.headers().get("token").and_then(|v| v.to_str().ok()).ok_or("missing token header")?;
+    let path = tokens.take(token).ok_or("This save token is not valid or was already used")?;
+    atomic_write(&path, bytes)
+}
+
+#[cfg(test)]
 pub fn percent_decode(s: &str) -> CmdResult<String> {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());

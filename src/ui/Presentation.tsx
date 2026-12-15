@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react'
+import { t } from '../i18n'
 import { boundsOf } from '../core/layout'
 import { goToStep, nextStep, prevStep, stopPresentation, usePresent } from '../state/present'
 import { useDoc } from '../state/doc'
@@ -68,16 +69,16 @@ export function Presentation() {
   if (!active) return null
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-5 z-40 flex justify-center px-3" style={{ opacity: idle ? 0 : 1, transition: 'opacity 0.3s' }} data-testid="presentation-controls">
-      <div className="glass pointer-events-auto flex items-center gap-1 rounded-2xl p-1.5" role="toolbar" aria-label="Presentation">
-        <button className="btn icon" aria-label="Previous step" disabled={step === 0} onClick={prevStep}><ChevronLeft size={17} /></button>
+      <div className="glass pointer-events-auto flex items-center gap-1 rounded-2xl p-1.5" role="toolbar" aria-label={t('Presentation')}>
+        <button className="btn icon" aria-label={t('Previous step')} disabled={step === 0} onClick={prevStep}><ChevronLeft size={17} /></button>
         <span className="min-w-[84px] px-2 text-center text-[13px] tabular-nums" aria-live="polite">
           {step + 1} / {steps.length}
         </span>
-        <button className="btn icon" aria-label="Next step" disabled={step >= steps.length - 1} onClick={nextStep}><ChevronRight size={17} /></button>
+        <button className="btn icon" aria-label={t('Next step')} disabled={step >= steps.length - 1} onClick={nextStep}><ChevronRight size={17} /></button>
         <span className="mx-1 h-5 w-px bg-line" />
-        <span className="px-1 text-[12px] text-muted">{mode === 'node' ? 'By idea' : 'By branch'}</span>
-        <button className="btn icon" aria-label="Full screen (F)" title="Full screen (F)" onClick={() => void toggleFullscreen()}><Maximize2 size={15} /></button>
-        <button className="btn icon" aria-label="End presentation" title="End (Esc)" onClick={stopPresentation}><X size={16} /></button>
+        <span className="px-1 text-[12px] text-muted">{mode === 'node' ? t('By idea') : t('By branch')}</span>
+        <button className="btn icon" aria-label={t('Full screen (F)')} title={t('Full screen (F)')} onClick={() => void toggleFullscreen()}><Maximize2 size={15} /></button>
+        <button className="btn icon" aria-label={t('End presentation')} title={t('End (Esc)')} onClick={stopPresentation}><X size={16} /></button>
       </div>
     </div>
   )

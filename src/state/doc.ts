@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { projectDoc } from '../core/focus'
 import { computeLayout, type LayoutResult } from '../core/layout'
 import * as T from '../core/tree'
+import { nextProgress, effectiveProgress, setProgress } from '../core/tasks'
 import type { MapDoc } from '../core/types'
 
 const HISTORY_LIMIT = 300
@@ -383,6 +384,19 @@ export function toggleCollapse(ids?: string[]) {
     const first = d.nodes[targets[0]]
     const force = first ? !first.collapsed : undefined
     for (const id of targets) T.toggleCollapse(d, id, force)
+  })
+}
+
+/** Move each selected node's progress ring one step forward: 25 → 50 → 75 → 100 → none. */
+export function cycleProgress(ids?: string[]) {
+  const s = get()
+  const targets = (ids ?? s.selection).filter((id) => s.doc?.nodes[id])
+  if (!s.doc || !targets.length) return
+  commit((d) => {
+    for (const id of targets) {
+      const n = d.nodes[id]
+      setProgress(n, nextProgress(effectiveProgress(n)))
+    }
   })
 }
 

@@ -12,14 +12,17 @@ export async function saveFile(data: string | Uint8Array | Blob, opts: SaveOptio
     typeof data === 'string' ? new TextEncoder().encode(data) : data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data
 
   if (isTauri) {
-    const { save } = await import('@tauri-apps/plugin-dialog')
+    // The Rust side opens the native save dialog and returns a one-time token for the chosen path.
+    // A path can no longer be sent from the web view, so a script (or plugin) cannot write
+    // anywhere it likes.
     const { invoke } = await import('@tauri-apps/api/core')
-    const path = await save({
-      defaultPath: opts.defaultName,
-      filters: [{ name: opts.label, extensions: opts.extensions }],
+    const token = await invoke<string | null>('pick_save_path', {
+      defaultName: opts.defaultName,
+      label: opts.label,
+      extensions: opts.extensions,
     })
-    if (!path) return false
-    await invoke('save_bytes', bytes, { headers: { path: encodeURIComponent(path) } })
+    if (!token) return false
+    await invoke('save_bytes', bytes, { headers: { token } })
     return true
   }
 

@@ -5,6 +5,7 @@ import { addAttachment, formatSize, openAttachment } from '../io/attachments'
 import { pickFile } from '../io/files'
 import { commit } from '../state/doc'
 import { toast } from '../state/ui'
+import { t } from '../i18n'
 
 /** Files attached to a node: add, open, remove. Files are stored in the vault by content. */
 export function AttachmentList({ nodeId, items }: { nodeId: string; items: Attachment[] }) {
@@ -31,18 +32,18 @@ export function AttachmentList({ nodeId, items }: { nodeId: string; items: Attac
   return (
     <div>
       {items.length > 0 && (
-        <ul className="mb-2 space-y-1" aria-label="Attached files">
+        <ul className="mb-2 space-y-1" aria-label={t('Attached files')}>
           {items.map((a) => (
             <li key={a.id} data-attachment={a.id} className="flex items-center gap-2 rounded-lg border border-line px-2 py-1.5 text-[13px]">
               <FileText size={15} className="shrink-0 text-muted" />
-              <button className="min-w-0 flex-1 truncate text-left hover:underline" dir="auto" title={`Open ${a.name}`} onClick={() => openAttachment(a).then((how) => how === 'revealed' && toast('Shown in your file manager (this file type is not opened from Mindroot)')).catch((e) => toast(e instanceof Error ? e.message : String(e), 'error'))}>
+              <button className="min-w-0 flex-1 truncate text-left hover:underline" dir="auto" title={t('Open {name}', { name: a.name })} onClick={() => openAttachment(a).then((how) => how === 'revealed' && toast(t('Shown in your file manager (this file type is not opened from Mindroot)'))).catch((e) => toast(e instanceof Error ? e.message : String(e), 'error'))}>
                 {a.name}
               </button>
               <span className="shrink-0 text-[11.5px] tabular-nums text-muted">{formatSize(a.size)}</span>
               <button
                 className="btn icon"
                 style={{ width: 22, height: 22 }}
-                aria-label={`Remove ${a.name}`}
+                aria-label={t('Remove {name}', { name: a.name })}
                 onClick={() => commit((d) => {
                   const n = d.nodes[nodeId]
                   if (!n) return
@@ -66,9 +67,9 @@ export function AttachmentList({ nodeId, items }: { nodeId: string; items: Attac
           void add(Array.from(e.dataTransfer.files))
         }}
       >
-        {busy ? <Loader2 size={15} className="animate-spin" /> : <Paperclip size={15} />} Add file
+        {busy ? <Loader2 size={15} className="animate-spin" /> : <Paperclip size={15} />} {t('Add file')}
       </button>
-      <p className="mt-1.5 text-[11.5px] text-muted">Up to 25 MB each. Files are kept in your vault and sync with it.</p>
+      <p className="mt-1.5 text-[11.5px] text-muted">{t('Up to 25 MB each. Files are kept in your vault and sync with it.')}</p>
     </div>
   )
 }

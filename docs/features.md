@@ -22,6 +22,9 @@ How to use the features added after the first release. Everything works in the d
 | **Notes** | Tick "Markdown" above the notes to write headings, lists, code (highlighted) and `$math$`. Preview is sanitized, so notes cannot run scripts. |
 | **Files** | "Files" in the panel: up to 25 MB each, stored in the vault by content and synced with it. Safe types (documents, images, audio, video) open with your default app; other types are only shown in the file manager. |
 | **Tasks** | "Track as task" and a due date. The **Tasks** page (maps page, left list) shows every task from every map: overdue, today, next 7 days, later, no date, done. Tick one there and the map changes. |
+| **Progress ring** | In the panel (Task → **Progress**) set 25 %, 50 %, 75 % or 100 %, or none. A small ring on the node's corner shows the step (a check at 100 %); click the ring to go one step further (25 → 50 → 75 → 100 → none). ⌘K → "Task: Cycle task progress" (or the `progress` command) moves every selected node one step. The value is stored in the map file and syncs like any other field. |
+| **Task status** | Each tracked task carries a status label that follows its percentage: **Not started** (no progress), **In progress** (25 / 50 / 75 %), **Done** (100 %). It appears next to the ring on the node, in Task → **Task status**, and as a chip in the Tasks page (with the percentage). Ticking Done sets 100 %; setting 100 % ticks Done. |
+| **Language** | Settings → General → **Language**: English or 简体中文. On first start the app uses the system language; the choice is saved in the browser/app storage. All menus, panels and messages change at once. |
 | **Map links** | "Map link" in the panel links an idea to another map or to one idea in it. Click the arrow badge to follow it. "Linked from" shows what links here. Links use map ids, so renaming a map does not break them and they sync. |
 
 ## Views
@@ -45,9 +48,9 @@ How to use the features added after the first release. Everything works in the d
 
 ## Import and export
 
-Import accepts `.json`, Markdown, `.mm` (FreeMind/Freeplane), `.opml`, `.xmind`, `.canvas` (Obsidian) and anything a plugin adds. In an Obsidian canvas the arrows give the tree; an arrow that would give a card a second parent or close a loop becomes a cross-link.
+Import accepts `.json`, Markdown, `.mm` (FreeMind/Freeplane), `.opml`, `.xmind`, `.canvas` (Obsidian) and anything a plugin adds. In an Obsidian canvas the arrows give the tree; an arrow that would give a card a second parent or close a loop becomes a cross-link. An XMind/Task-progress marker (`task-quarter`, `task-half`, `task-3quar`, `task-done`) becomes the node's progress ring (25 / 50 / 75 / 100 %); other XMind steps are left alone.
 
-Export adds **OPML**, a **web page** (one file: pan, zoom, fold, notes and links; no internet needed) and **PDF (vector)**.
+Export adds **OPML**, **XMind** (task progress becomes XMind's own task markers), a **web page** (one file: pan, zoom, fold, notes and links; no internet needed) and **PDF (vector)**.
 
 **PDF note.** A PDF viewer's built-in fonts cannot draw Persian, Arabic, CJK or emoji. For a map that contains such text, "PDF (vector)" uses the image-based PDF instead (the picture is drawn by the browser engine, which can shape those scripts). Use "PDF (image)" to choose that yourself.
 

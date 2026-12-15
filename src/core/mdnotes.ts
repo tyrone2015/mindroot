@@ -16,6 +16,7 @@ function ensureHook() {
   if (hookAdded) return
   hookAdded = true
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+    guardNetwork(node)
     if (node.tagName === 'A') {
       node.setAttribute('rel', 'noopener noreferrer')
       node.setAttribute('target', '_blank')
@@ -23,6 +24,49 @@ function ensureHook() {
     // text direction follows the first strong character, so Persian and English both read correctly
     if (/^(P|LI|H[1-6]|BLOCKQUOTE|TD|TH)$/.test(node.tagName)) node.setAttribute('dir', 'auto')
   })
+}
+
+/** The only image sources a note may load: inline pictures and local blobs. Never a remote host. */
+const SAFE_EMBED = /^(?:data:image\/(?:png|jpeg|webp|gif);base64,|blob:)/i
+/** Links may point to the web or to an anchor, never to a script or another scheme. */
+const SAFE_LINK = /^(?:https?:|mailto:|#)/i
+/** A CSS value that would make the page fetch something (or run legacy script). */
+const UNSAFE_STYLE = /(?:url\s*\(|expression\s*\(|image-set\s*\(|@import)/i
+
+/**
+ * Notes come from synced vaults and imported files. Even harmless-looking markup such as
+ * `<img src="http://…">`, `<div style="background:url(…)">` or `<svg><image href="…">` makes the
+ * app contact a host of the attacker's choice the moment the note is shown. Drop every attribute
+ * that could do that; nothing is fetched from a remote address while rendering a note.
+ */
+function guardNetwork(node: Element) {
+  const style = node.getAttribute('style')
+  if (style && UNSAFE_STYLE.test(style)) node.removeAttribute('style')
+  const tag = node.tagName.toUpperCase()
+  for (const attr of ['src', 'poster', 'background', 'data', 'action', 'formaction', 'href', 'xlink:href']) {
+    const value = node.getAttribute(attr)
+    if (value === null) continue
+    if (tag === 'A' && attr === 'href') {
+      if (!SAFE_LINK.test(value.trim())) node.removeAttribute(attr)
+      continue
+    }
+    if (tag === 'USE' || !SAFE_EMBED.test(value.trim())) node.removeAttribute(attr)
+  }
+}
+
+/**
+ * Tags and attributes a note never needs. Forbidding them keeps DOMPurify's own default list
+ * (which was built for a page that may show anything) from letting forms, players and style
+ * blocks through. KaTeX output uses spans and svg paths only, so math still renders.
+ */
+const PURIFY_OPTIONS = {
+  USE_PROFILES: { html: true, svg: true },
+  FORBID_TAGS: [
+    'style', 'form', 'input', 'button', 'select', 'textarea', 'label', 'fieldset', 'legend', 'dialog',
+    'video', 'audio', 'source', 'track', 'iframe', 'object', 'embed', 'base', 'link', 'meta', 'template',
+    'use', 'image', 'feimage',
+  ],
+  FORBID_ATTR: ['action', 'formaction', 'ping', 'srcdoc'],
 }
 
 interface MathPart {
@@ -126,5 +170,5 @@ export async function renderNotes(md: string): Promise<string> {
       }
     })
   }
-  return DOMPurify.sanitize(html, { USE_PROFILES: { html: true, svg: true } })
+  return DOMPurify.sanitize(html, PURIFY_OPTIONS)
 }

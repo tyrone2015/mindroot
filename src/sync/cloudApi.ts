@@ -4,6 +4,7 @@
  * The transport (`CloudHttp`) is separate, so the web version (fetch) and the desktop app (a Rust
  * command, because its webview may not open network connections) share all of it.
  */
+import { t } from '../i18n'
 
 export interface HttpReq {
   method: 'GET' | 'PUT' | 'POST' | 'DELETE' | 'HEAD'
@@ -108,7 +109,7 @@ function parseJson(body: Uint8Array): any {
 function failure(res: HttpRes): CloudError {
   const code = CODES[res.status] ?? 'server'
   const j = parseJson(res.body)
-  const message = typeof j?.message === 'string' ? j.message : code === 'server' ? 'The sync server has a problem. Try again later.' : `The sync server refused the request (${res.status}).`
+  const message = typeof j?.message === 'string' ? j.message : code === 'server' ? t('The sync server has a problem. Try again later.') : t('The sync server refused the request ({status}).', { status: res.status })
   const detail = code === 'quota_exceeded' && j && typeof j.what === 'string' ? { what: j.what, used: Number(j.used), limit: Number(j.limit) } : undefined
   return new CloudError(code, message, res.status, detail)
 }
@@ -121,7 +122,7 @@ export class CloudApi {
       return await this.http.request(r)
     } catch (e) {
       if (e instanceof CloudError) throw e
-      throw new CloudError('network', 'Cannot reach the sync server. Check your internet connection.')
+      throw new CloudError('network', t('Cannot reach the sync server. Check your internet connection.'))
     }
   }
 
@@ -132,12 +133,12 @@ export class CloudApi {
   }
 
   private id(id: string) {
-    if (!MAP_ID.test(id)) throw new CloudError('bad_request', 'A map id has 1 to 64 letters, digits, - or _.')
+    if (!MAP_ID.test(id)) throw new CloudError('bad_request', t('A map id has 1 to 64 letters, digits, - or _.'))
     return id
   }
 
   private asset(name: string) {
-    if (!ASSET_NAME.test(name)) throw new CloudError('bad_request', 'Not a valid image name.')
+    if (!ASSET_NAME.test(name)) throw new CloudError('bad_request', t('Not a valid image name.'))
     return name
   }
 
@@ -174,7 +175,7 @@ export class CloudApi {
   private async paymentPage(path: string): Promise<{ url: string }> {
     const url = parseJson((await this.ok({ method: 'POST', path: `${BASE}${path}` })).body)?.url
     // only a web address is handed on: the app opens it in the browser of the system
-    if (typeof url !== 'string' || !/^https?:\/\/\S+$/i.test(url)) throw new CloudError('server', 'The payment service sent something unexpected. Try again later.')
+    if (typeof url !== 'string' || !/^https?:\/\/\S+$/i.test(url)) throw new CloudError('server', t('The payment service sent something unexpected. Try again later.'))
     return { url }
   }
 
@@ -202,7 +203,7 @@ export class CloudApi {
   }
 
   async removePasskey(id: string): Promise<void> {
-    if (!UUID.test(id)) throw new CloudError('bad_request', 'Not a valid passkey.')
+    if (!UUID.test(id)) throw new CloudError('bad_request', t('Not a valid passkey.'))
     await this.ok({ method: 'DELETE', path: `${BASE}/me/passkeys/${id}` })
   }
 
@@ -221,7 +222,7 @@ export class CloudApi {
   async getMap(id: string): Promise<{ text: string; rev: number }> {
     const res = await this.ok({ method: 'GET', path: `${BASE}/maps/${this.id(id)}` })
     const rev = Number((res.headers['etag'] ?? '').replace(/"/g, ''))
-    if (!Number.isInteger(rev)) throw new CloudError('server', 'The sync server sent a map without a revision.')
+    if (!Number.isInteger(rev)) throw new CloudError('server', t('The sync server sent a map without a revision.'))
     return { text: decoder.decode(res.body), rev }
   }
 

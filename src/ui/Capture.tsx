@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Inbox } from 'lucide-react'
 import { getInboxName } from '../state/capture'
+import { t } from '../i18n'
 
 /** The small always-on-top window opened by the global shortcut: type a thought, press Enter. */
 export function Capture() {
@@ -14,10 +15,10 @@ export function Capture() {
     await getCurrentWindow().hide()
   }
   const send = async () => {
-    const t = text.trim()
-    if (t) {
+    const value = text.trim()
+    if (value) {
       const { emit } = await import('@tauri-apps/api/event')
-      await emit('capture:add', { text: t }) // the main window writes it, so there is one writer
+      await emit('capture:add', { text: value }) // the main window writes it, so there is one writer
     }
     await hide()
   }
@@ -43,8 +44,8 @@ export function Capture() {
           ref={ref}
           autoFocus
           dir="auto"
-          aria-label={`Add to ${inbox}`}
-          placeholder={`Add to ${inbox}…  Enter to save, Esc to cancel`}
+          aria-label={t('Add to {inbox}', { inbox })}
+          placeholder={t('Add to {inbox}…  Enter to save, Esc to cancel', { inbox })}
           className="min-w-0 flex-1 bg-transparent text-[16px] outline-none"
           value={text}
           onChange={(e) => setText(e.target.value)}

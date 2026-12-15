@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { renderNotes } from '../core/mdnotes'
 import { openExternal } from '../io/files'
+import { t } from '../i18n'
 
 /** Rendered Markdown notes (headings, lists, code, math). The HTML is sanitized by `renderNotes`. */
 export function NotesView({ md }: { md: string }) {
@@ -20,7 +21,7 @@ export function NotesView({ md }: { md: string }) {
   }, [md])
 
   if (failed) return <pre className="notes-md whitespace-pre-wrap text-[13px]" dir="auto">{md}</pre>
-  if (!md.trim()) return <p className="text-[12px] text-muted">Nothing to preview yet.</p>
+  if (!md.trim()) return <p className="text-[12px] text-muted">{t('Nothing to preview yet.')}</p>
   return (
     <div
       className="notes-md"

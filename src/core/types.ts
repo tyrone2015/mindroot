@@ -14,6 +14,10 @@ export interface ChecklistItem {
   done: boolean
 }
 
+/** The steps a task's progress ring can show; 100 % is drawn as a full ring with a check. */
+export const PROGRESS_STEPS = [25, 50, 75, 100] as const
+export type NodeProgress = (typeof PROGRESS_STEPS)[number]
+
 export interface NodeImage {
   /** data: URL (downscaled on import) */
   src: string
@@ -52,6 +56,8 @@ export interface MindNode {
   due?: string
   /** Task state. Present (true or false) means the node is a task. */
   done?: boolean
+  /** Task progress shown as a ring next to the node: 25, 50 or 75 percent. Absent = no ring. */
+  progress?: NodeProgress
   /** Link to a node (or just a map) in a map of this vault, by map id. */
   mapLink?: { mapId: string; nodeId?: string }
   attachments?: Attachment[]

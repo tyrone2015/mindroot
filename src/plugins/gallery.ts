@@ -1,4 +1,5 @@
 import type { PluginPermission } from './types'
+import { t } from '../i18n'
 
 /** Where the list of installable plugins is published. It can be changed in Settings. */
 export const DEFAULT_INDEX_URL = 'https://raw.githubusercontent.com/falhad/mindroot/main/plugins/index.json'
@@ -25,10 +26,10 @@ export function parseIndex(text: string): { entries: GalleryEntry[]; skipped: nu
   try {
     data = JSON.parse(text)
   } catch {
-    throw new Error('The plugin gallery list is not valid JSON')
+    throw new Error(t('The plugin gallery list is not valid JSON'))
   }
   const list = (data as { plugins?: unknown } | null)?.plugins
-  if (!Array.isArray(list)) throw new Error('This is not a Mindroot plugin gallery list (no "plugins" array)')
+  if (!Array.isArray(list)) throw new Error(t('This is not a Mindroot plugin gallery list (no "plugins" array)'))
   const entries: GalleryEntry[] = []
   const seen = new Set<string>()
   let skipped = 0

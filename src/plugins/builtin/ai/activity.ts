@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
+import { t } from '../../../i18n'
 
 /** What the AI is doing now, for the status chip in the header. */
 export interface Activity {
@@ -32,11 +33,11 @@ export function useElapsed(startedAt: number | null): number {
   useEffect(() => {
     if (startedAt === null) return
     setNow(Date.now())
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
   }, [startedAt])
   return startedAt === null ? 0 : Math.max(0, Math.floor((now - startedAt) / 1000))
 }
 
 /** `openai/gpt-4o-mini` → `gpt-4o-mini`: the provider part is noise in a status line. */
-export const shortModel = (model: string) => model.trim().split('/').pop() || 'the model'
+export const shortModel = (model: string) => model.trim().split('/').pop() || t('the model')

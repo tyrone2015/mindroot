@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronUp, CornerDownLeft, Loader2, Search, X } from 'lucide-react'
+import { t } from '../i18n'
 import { modKey } from '../io/env'
 import {
   addChild, addSibling, deleteSelection, duplicateSelection, setConnectFrom, startEdit, toggleCollapse, useDoc,
@@ -8,6 +9,14 @@ import { clearSearch, runSearch, stepSearch, useSearch } from '../state/search'
 import { dismissToast, ui, useUi } from '../state/ui'
 import { buildCommands, fitCurrent } from './commands'
 import { expandToLevel } from '../state/doc'
+
+/** Fill `{name}` placeholders in a translated sentence with nodes, so the sentence keeps its markup. */
+function fill(text: string, parts: Record<string, ReactNode>): ReactNode {
+  return text.split(/(\{\w+\})/g).map((chunk, i) => {
+    const m = /^\{(\w+)\}$/.exec(chunk)
+    return m && parts[m[1]] !== undefined ? <Fragment key={i}>{parts[m[1]]}</Fragment> : chunk
+  })
+}
 
 export function Modal({ onClose, children, width = 520, top = '12vh', label }: { onClose: () => void; children: ReactNode; width?: number; top?: string; label: string }) {
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -51,7 +60,7 @@ export function Modal({ onClose, children, width = 520, top = '12vh', label }: {
         aria-label={label}
         aria-modal="true"
         className="glass rise absolute left-1/2 overflow-hidden rounded-2xl"
-        style={{ top, width: `min(${width}px, calc(100vw - 24px))`, transform: 'translateX(-50%)', background: 'var(--panel-solid)', boxShadow: 'var(--shadow-lg)' }}
+        style={{ top, width: `min(${width}px, calc(100vw - 24px))`, maxHeight: `calc(100dvh - ${top} - 12px)`, transform: 'translateX(-50%)', background: 'var(--panel-solid)', boxShadow: 'var(--shadow-lg)' }}
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           // Tab and Shift+Tab go round inside the dialog instead of leaving it
@@ -73,19 +82,19 @@ export function Toasts() {
   const toasts = useUi((s) => s.toasts)
   return (
     <div data-keep-live className="pointer-events-none fixed bottom-20 left-1/2 z-[70] flex -translate-x-1/2 flex-col items-center gap-2" aria-live="polite">
-      {toasts.map((t) => (
+      {toasts.map((item) => (
         <div
-          key={t.id}
+          key={item.id}
           className="glass rise pointer-events-auto flex items-center gap-3 rounded-xl py-2 pl-4 pr-2 text-[13px]"
-          style={{ background: 'var(--panel-solid)', borderColor: t.kind === 'error' ? 'var(--danger)' : undefined }}
+          style={{ background: 'var(--panel-solid)', borderColor: item.kind === 'error' ? 'var(--danger)' : undefined }}
         >
-          <span style={{ color: t.kind === 'error' ? 'var(--danger)' : undefined }}>{t.text}</span>
-          {t.action && (
-            <button className="btn primary" style={{ height: 26 }} onClick={() => { t.action!.run(); dismissToast(t.id) }}>
-              {t.action.label}
+          <span style={{ color: item.kind === 'error' ? 'var(--danger)' : undefined }}>{item.text}</span>
+          {item.action && (
+            <button className="btn primary" style={{ height: 26 }} onClick={() => { item.action!.run(); dismissToast(item.id) }}>
+              {item.action.label}
             </button>
           )}
-          <button className="btn icon" style={{ width: 26, height: 26 }} aria-label="Dismiss" onClick={() => dismissToast(t.id)}>
+          <button className="btn icon" style={{ width: 26, height: 26 }} aria-label={t('Dismiss')} onClick={() => dismissToast(item.id)}>
             <X size={14} />
           </button>
         </div>
@@ -127,13 +136,13 @@ function PaletteInner() {
   }, [i, list])
 
   return (
-    <Modal onClose={close} label="Command palette" width={560}>
+    <Modal onClose={close} label={t('Command palette')} width={560}>
       <div className="flex items-center gap-3 border-b border-line px-4">
         <Search size={17} className="text-muted" />
         <input
           autoFocus
           className="h-12 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted"
-          placeholder="Type a command, or ? for the shortcut list"
+          placeholder={t('Type a command, or ? for the shortcut list')}
           value={q}
           onChange={(e) => { setQ(e.target.value); setI(0) }}
           onKeyDown={(e) => {
@@ -145,7 +154,7 @@ function PaletteInner() {
         <kbd>esc</kbd>
       </div>
       <div ref={listRef} className="max-h-[52vh] overflow-y-auto p-2">
-        {list.length === 0 && <div className="px-3 py-8 text-center text-[13px] text-muted">No matching commands</div>}
+        {list.length === 0 && <div className="px-3 py-8 text-center text-[13px] text-muted">{t('No matching commands')}</div>}
         {list.map((c, idx) => (
           <button
             key={c.id}
@@ -189,7 +198,7 @@ export function SearchBar() {
       <input
         ref={ref}
         className="h-8 flex-1 bg-transparent px-2 text-[14px] outline-none placeholder:text-muted"
-        placeholder="Find in this map…"
+        placeholder={t('Find in this map…')}
         value={query}
         onChange={(e) => runSearch(e.target.value)}
         onKeyDown={(e) => {
@@ -198,11 +207,11 @@ export function SearchBar() {
         }}
       />
       <span className="min-w-14 text-right text-[12px] tabular-nums text-muted">
-        {query.trim() ? (hits.length ? `${index + 1} / ${hits.length}` : 'No results') : ''}
+        {query.trim() ? (hits.length ? `${index + 1} / ${hits.length}` : t('No results')) : ''}
       </span>
-      <button className="btn icon" aria-label="Previous result" disabled={!hits.length} onClick={() => stepSearch(-1)}><ChevronUp size={16} /></button>
-      <button className="btn icon" aria-label="Next result" disabled={!hits.length} onClick={() => stepSearch(1)}><ChevronDown size={16} /></button>
-      <button className="btn icon" aria-label="Close search" onClick={close}><X size={16} /></button>
+      <button className="btn icon" aria-label={t('Previous result')} disabled={!hits.length} onClick={() => stepSearch(-1)}><ChevronUp size={16} /></button>
+      <button className="btn icon" aria-label={t('Next result')} disabled={!hits.length} onClick={() => stepSearch(1)}><ChevronDown size={16} /></button>
+      <button className="btn icon" aria-label={t('Close search')} onClick={close}><X size={16} /></button>
     </div>
   )
 }
@@ -263,23 +272,23 @@ export function ContextMenu({ state, onClose }: { state: ContextState | null; on
     >
       {node ? (
         <>
-          {item('Edit text', () => startEdit(node.id), { hint: 'F2' })}
-          {item('Add child', () => addChild(node.id), { hint: 'Tab' })}
-          {item('Add sibling', () => addSibling(), { hint: '↵' })}
+          {item(t('Edit text'), () => startEdit(node.id), { hint: 'F2' })}
+          {item(t('Add child'), () => addChild(node.id), { hint: 'Tab' })}
+          {item(t('Add sibling'), () => addSibling(), { hint: '↵' })}
           {sep('a')}
-          {item(node.collapsed ? 'Expand' : 'Collapse', () => toggleCollapse([node.id]), { hint: 'Space', disabled: !node.children.length })}
-          {item('Duplicate', duplicateSelection, { hint: `${modKey} D` })}
-          {item('Link to another node…', () => setConnectFrom(node.id))}
+          {item(node.collapsed ? t('Expand') : t('Collapse'), () => toggleCollapse([node.id]), { hint: 'Space', disabled: !node.children.length })}
+          {item(t('Duplicate'), duplicateSelection, { hint: `${modKey} D` })}
+          {item(t('Link to another node…'), () => setConnectFrom(node.id))}
           {sep('b')}
-          {item('Delete', deleteSelection, { hint: 'Del', danger: true, disabled: node.id === doc.root })}
+          {item(t('Delete'), deleteSelection, { hint: 'Del', danger: true, disabled: node.id === doc.root })}
         </>
       ) : (
         <>
-          {item('Fit map to screen', () => fitCurrent(), { hint: `${modKey} 0` })}
-          {item('Expand all', () => expandToLevel(null))}
-          {item('Collapse to level 1', () => expandToLevel(1))}
+          {item(t('Fit map to screen'), () => fitCurrent(), { hint: `${modKey} 0` })}
+          {item(t('Expand all'), () => expandToLevel(null))}
+          {item(t('Collapse to level 1'), () => expandToLevel(1))}
           {sep('c')}
-          {item('Export…', () => ui.setExport(true), { hint: `${modKey} E` })}
+          {item(t('Export…'), () => ui.setExport(true), { hint: `${modKey} E` })}
         </>
       )}
     </div>
@@ -299,7 +308,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
     ['Indent / outdent', '⌥ → ←'], ['Go to central idea', 'Home'],
   ]],
   ['Canvas', [
-    ['Pan', 'Drag background / two-finger scroll'], ['Zoom', `Scroll wheel / pinch / ${modKey} + −`], ['Fit to screen', `${modKey} 0`],
+    ['Pan', 'Drag background / two-finger scroll'], ['Zoom', 'Scroll wheel / pinch / {mod} + −'], ['Fit to screen', `${modKey} 0`],
     ['Actual size', `${modKey} 1`], ['Select several', 'Shift-drag / ⇧-click'], ['Re-parent', 'Drag a node onto another'],
   ]],
   ['Everywhere', [
@@ -312,20 +321,20 @@ export function HelpDialog() {
   const open = useUi((s) => s.helpOpen)
   if (!open) return null
   return (
-    <Modal onClose={() => ui.setHelp(false)} label="Keyboard shortcuts" width={760} top="7vh">
+    <Modal onClose={() => ui.setHelp(false)} label={t('Keyboard shortcuts')} width={760} top="7vh">
       <div className="flex items-center justify-between border-b border-line px-5 py-3">
-        <h2 className="text-[15px] font-semibold">Keyboard shortcuts</h2>
-        <button className="btn icon" aria-label="Close" onClick={() => ui.setHelp(false)}><X size={16} /></button>
+        <h2 className="text-[15px] font-semibold">{t('Keyboard shortcuts')}</h2>
+        <button className="btn icon" aria-label={t('Close')} onClick={() => ui.setHelp(false)}><X size={16} /></button>
       </div>
       <div className="grid max-h-[72vh] gap-x-8 gap-y-5 overflow-y-auto p-5 sm:grid-cols-2">
         {SHORTCUTS.map(([title, rows]) => (
           <section key={title}>
-            <div className="label mb-2">{title}</div>
+            <div className="label mb-2">{t(title)}</div>
             <div className="space-y-1.5">
               {rows.map(([a, b]) => (
                 <div key={a} className="flex items-center justify-between gap-3 text-[13px]">
-                  <span>{a}</span>
-                  <kbd>{b}</kbd>
+                  <span>{t(a)}</span>
+                  <kbd>{t(b, { mod: modKey })}</kbd>
                 </div>
               ))}
             </div>
@@ -333,7 +342,11 @@ export function HelpDialog() {
         ))}
       </div>
       <div className="border-t border-line px-5 py-2.5 text-[12.5px] text-muted">
-        To open this list again, press <kbd>?</kbd> on the map, or press <kbd>{modKey} K</kbd> and type <b>help</b>.
+        {fill(t('To open this list again, press {q} on the map, or press {palette} and type {help}.'), {
+          q: <kbd>?</kbd>,
+          palette: <kbd>{modKey} K</kbd>,
+          help: <b>{t('help')}</b>,
+        })}
       </div>
     </Modal>
   )
@@ -357,8 +370,8 @@ function PromptForm({ req }: { req: NonNullable<ReturnType<typeof useUi.getState
   useEffect(() => {
     if (startedAt === null) return
     setSeconds(0)
-    const t = setInterval(() => setSeconds(Math.floor((Date.now() - startedAt) / 1000)), 1000)
-    return () => clearInterval(t)
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - startedAt) / 1000)), 1000)
+    return () => clearInterval(timer)
   }, [startedAt])
   // the dialog can go away while the work runs (cancel, or another prompt): never set state after that
   useEffect(() => {
@@ -406,15 +419,15 @@ function PromptForm({ req }: { req: NonNullable<ReturnType<typeof useUi.getState
         )}
         {error && <p role="alert" className="mt-2.5 text-[12.5px]" style={{ color: 'var(--danger)' }}>{error}</p>}
         <div className="mt-4 flex items-center justify-end gap-2">
-          {req.multiline && !busy && <span className="mr-auto text-[12px] text-muted"><kbd>{modKey}</kbd> <kbd>Enter</kbd> to send</span>}
+          {req.multiline && !busy && <span className="mr-auto text-[12px] text-muted"><kbd>{modKey}</kbd> <kbd>Enter</kbd> {t('to send')}</span>}
           {busy && (
             <span className="mr-auto flex min-w-0 items-center gap-2 text-[12.5px] text-muted" role="status" aria-live="polite">
               <Loader2 size={14} className="shrink-0 animate-spin text-accent" />
-              <span className="truncate">{status || 'Working…'}</span>
-              <span className="shrink-0 tabular-nums">{seconds} s</span>
+              <span className="truncate">{status || t('Working…')}</span>
+              <span className="shrink-0 tabular-nums">{t('{seconds} s', { seconds })}</span>
             </span>
           )}
-          <button type="button" className="btn bordered" onClick={cancel}>Cancel</button>
+          <button type="button" className="btn bordered" onClick={cancel}>{t('Cancel')}</button>
           <button type="submit" className="btn primary" disabled={busy || !value.trim()}>
             {req.confirmLabel}
           </button>
@@ -433,7 +446,7 @@ export function ConfirmDialog() {
         <h2 className="text-[15px] font-semibold">{req.title}</h2>
         {req.body && <p className="mt-1.5 text-[13px] text-muted">{req.body}</p>}
         <div className="mt-5 flex justify-end gap-2">
-          <button type="button" className="btn bordered" onClick={() => req.resolve(false)}>Cancel</button>
+          <button type="button" className="btn bordered" onClick={() => req.resolve(false)}>{t('Cancel')}</button>
           <button autoFocus type="submit" className={`btn ${req.danger ? '' : 'primary'}`} style={req.danger ? { background: 'var(--danger)', color: '#fff' } : undefined}>{req.confirmLabel}</button>
         </div>
       </form>

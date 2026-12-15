@@ -1,3 +1,4 @@
+import { t } from '../../../i18n'
 import { isTauri } from '../../../io/env'
 import { cloudSyncOnce, type CloudDeps, type CloudSyncResult } from '../../../sync/cloud'
 import { CloudApi, CloudError } from '../../../sync/cloudApi'
@@ -54,8 +55,8 @@ export class CloudController {
     useCloud.setState({ settings, loaded: true, phase: 'off', error: null })
     this.ctx.events.on('doc:saved', () => this.onSaved())
     this.ctx.events.on('app:before-quit', () => this.onQuit())
-    this.ctx.commands.register({ id: 'sync-now', title: 'Sync now (cloud)', run: () => void this.sync('manual') })
-    this.ctx.commands.register({ id: 'settings', title: 'Cloud sync settings…', run: () => this.ctx.ui.openSettings('mindroot.cloud') })
+    this.ctx.commands.register({ id: 'sync-now', title: t('Sync now (cloud)'), run: () => void this.sync('manual') })
+    this.ctx.commands.register({ id: 'settings', title: t('Cloud sync settings…'), run: () => this.ctx.ui.openSettings('mindroot.cloud') })
     this.unsubscribe = useCloud.subscribe((s, prev) => {
       if (s.pendingToken && !prev.pendingToken) void this.usePending()
     })
@@ -183,7 +184,7 @@ export class CloudController {
         const user = await (await this.api()).me()
         if (user.plan === before) return
         useCloud.setState({ user })
-        this.ctx.ui.toast(`Your plan is now ${user.plan}. Thank you!`, 'success')
+        this.ctx.ui.toast(t('Your plan is now {plan}. Thank you!', { plan: user.plan }), 'success')
         this.stopWatchingPlan()
       } catch {
         /* try again at the next look */
@@ -200,7 +201,7 @@ export class CloudController {
 
   async requestLink(email: string) {
     const clean = email.trim().toLowerCase()
-    if (!EMAIL.test(clean)) return void useCloud.setState({ authError: 'Enter a valid email address.' })
+    if (!EMAIL.test(clean)) return void useCloud.setState({ authError: t('Enter a valid email address.') })
     useCloud.setState({ busy: true, authError: null })
     try {
       await (await this.api()).requestLink(clean)
@@ -232,7 +233,7 @@ export class CloudController {
       email = (await (await this.api()).peekLink(token)).email
     } catch (e) {
       const expired = e instanceof CloudError && e.code === 'unauthorized'
-      useCloud.setState({ busy: false, authError: expired ? 'This link has expired or was already used. Ask for a new one.' : e instanceof Error ? e.message : String(e) })
+      useCloud.setState({ busy: false, authError: expired ? t('This link has expired or was already used. Ask for a new one.') : e instanceof Error ? e.message : String(e) })
       return
     }
     const { settings, phase, user } = useCloud.getState()
@@ -240,11 +241,11 @@ export class CloudController {
     const switching = !!signedInAs && signedInAs !== email
     useCloud.setState({ busy: false })
     if (!wasRequestedHere(email) || switching) {
-      const warning = 'Your maps on this device will be copied to that account, and its maps will be copied here. Only continue if this is your account and you asked for this link.'
+      const warning = t('Your maps on this device will be copied to that account, and its maps will be copied here. Only continue if this is your account and you asked for this link.')
       const ok = await this.ctx.ui.confirm(
         switching
-          ? { title: `Switch to ${email}?`, body: `You are signed in as ${signedInAs}. This link would sign this device in as ${email} instead. ${warning}`, confirmLabel: 'Switch account', danger: true }
-          : { title: `Sign in as ${email}?`, body: `This link signs this device in to the Mindroot account ${email}. ${warning}`, confirmLabel: 'Sign in', danger: true },
+          ? { title: t('Switch to {email}?', { email }), body: t('You are signed in as {signedInAs}. This link would sign this device in as {email} instead. {warning}', { signedInAs, email, warning }), confirmLabel: t('Switch account'), danger: true }
+          : { title: t('Sign in as {email}?', { email }), body: t('This link signs this device in to the Mindroot account {email}. {warning}', { email, warning }), confirmLabel: t('Sign in'), danger: true },
       )
       if (!ok) return
     }
@@ -258,7 +259,7 @@ export class CloudController {
       await this.completeSignIn(res)
     } catch (e) {
       const expired = e instanceof CloudError && e.code === 'unauthorized'
-      useCloud.setState({ authError: expired ? 'This link has expired or was already used. Ask for a new one.' : e instanceof Error ? e.message : String(e) })
+      useCloud.setState({ authError: expired ? t('This link has expired or was already used. Ask for a new one.') : e instanceof Error ? e.message : String(e) })
     } finally {
       useCloud.setState({ busy: false })
     }
@@ -284,7 +285,7 @@ export class CloudController {
 
   /** Sign in with the fingerprint, face or screen lock of this device. The person proves it is their own account, so there is nothing to confirm. */
   async signInWithPasskey() {
-    if (!this.browser.supported) return void useCloud.setState({ authError: 'Passkeys are not available in this app. Use the email link.' })
+    if (!this.browser.supported) return void useCloud.setState({ authError: t('Passkeys are not available in this app. Use the email link.') })
     useCloud.setState({ busy: true, authError: null })
     try {
       const api = await this.api()
@@ -294,7 +295,7 @@ export class CloudController {
     } catch (e) {
       if (wasCancelled(e)) return
       const refused = e instanceof CloudError && e.code === 'unauthorized'
-      useCloud.setState({ authError: refused ? 'This passkey was not accepted. Use the email link instead.' : e instanceof Error ? e.message : String(e) })
+      useCloud.setState({ authError: refused ? t('This passkey was not accepted. Use the email link instead.') : e instanceof Error ? e.message : String(e) })
     } finally {
       useCloud.setState({ busy: false })
     }
@@ -314,9 +315,9 @@ export class CloudController {
     try {
       const api = await this.api()
       const credential = await this.browser.create(await api.passkeyRegisterStart())
-      await api.passkeyRegisterFinish(credential, name.trim() || 'Passkey')
+      await api.passkeyRegisterFinish(credential, name.trim() || t('Passkey'))
       await this.refreshPasskeys()
-      this.ctx.ui.toast('Passkey added. Next time you can sign in with it.', 'success')
+      this.ctx.ui.toast(t('Passkey added. Next time you can sign in with it.'), 'success')
     } catch (e) {
       if (!wasCancelled(e)) this.ctx.ui.toast(e instanceof Error ? e.message : String(e), 'error')
     } finally {
@@ -325,7 +326,7 @@ export class CloudController {
   }
 
   async removePasskey(id: string, name: string) {
-    const ok = await this.ctx.ui.confirm({ title: 'Remove this passkey?', body: `"${name}" will no longer sign in to your account. You can add it again later.`, confirmLabel: 'Remove', danger: true })
+    const ok = await this.ctx.ui.confirm({ title: t('Remove this passkey?'), body: t('"{name}" will no longer sign in to your account. You can add it again later.', { name }), confirmLabel: t('Remove'), danger: true })
     if (!ok) return
     try {
       await (await this.api()).removePasskey(id)
@@ -390,9 +391,9 @@ export class CloudController {
       res = { ok: false, error: e instanceof Error ? e.message : String(e), committed: false, pulled: false, pushed: false, merged: 0, conflicts: 0, rescued: 0, copies: 0, changedMapIds: [] }
     }
     if (res.errorCode === 'unauthorized') {
-      this.signedOut(res.error ?? 'Sign in again to keep syncing.')
+      this.signedOut(res.error ?? t('Sign in again to keep syncing.'))
     } else {
-      useCloud.setState((s) => ({ phase: res.ok ? 'idle' : 'error', error: res.ok ? null : (res.error ?? 'Sync failed'), errorCode: res.errorCode ?? null, lastSyncAt: res.ok ? Date.now() : s.lastSyncAt }))
+      useCloud.setState((s) => ({ phase: res.ok ? 'idle' : 'error', error: res.ok ? null : (res.error ?? t('Sync failed')), errorCode: res.errorCode ?? null, lastSyncAt: res.ok ? Date.now() : s.lastSyncAt }))
     }
     useCloud.setState({ lastResult: res })
     await this.afterSync(res, reason)
@@ -411,7 +412,7 @@ export class CloudController {
   private async afterSync(res: CloudSyncResult, reason: string) {
     const manual = reason === 'manual'
     if (!res.ok) {
-      if (manual) this.ctx.ui.toast(res.error ?? 'Sync failed', 'error')
+      if (manual) this.ctx.ui.toast(res.error ?? t('Sync failed'), 'error')
       return
     }
     if (res.changedMapIds.length) {
@@ -421,14 +422,26 @@ export class CloudController {
     }
     const failed = res.failed ?? []
     if (failed.length) {
-      const plan = failed.some((f) => f.code === 'quota_exceeded') ? ' Your plan is full: delete maps you do not need, or choose a bigger plan.' : ''
-      this.ctx.ui.toast(`${failed.length} map${failed.length > 1 ? 's' : ''} could not sync. ${failed[0].error}${plan}`, 'error')
+      const n = failed.length
+      const base = t('{count} {maps} could not sync. {error}', { count: n, maps: n > 1 ? t('maps') : t('map'), error: failed[0].error })
+      const quota = failed.some((f) => f.code === 'quota_exceeded')
+      this.ctx.ui.toast(quota ? `${base} ${t('Your plan is full: delete maps you do not need, or choose a bigger plan.')}` : base, 'error')
     }
     const n = res.changedMapIds.length
-    if (res.conflicts > 0) this.ctx.ui.toast(`Merged changes from another device. ${res.conflicts} edit${res.conflicts > 1 ? 's' : ''} overlapped; the newer one was kept.`, 'info')
-    if (res.rescued > 0) this.ctx.ui.toast(`${res.rescued} idea${res.rescued > 1 ? 's' : ''} moved to the central idea after a conflicting move.`, 'info')
-    if (manual) this.ctx.ui.toast(n ? `Synced. ${n} map${n > 1 ? 's' : ''} updated from the cloud.` : res.pushed ? 'Synced. Your changes are in the cloud.' : failed.length ? 'Synced the rest.' : 'Already up to date.', failed.length ? 'info' : 'success')
-    else if (n) this.ctx.ui.toast(`Synced. ${n} map${n > 1 ? 's' : ''} updated from another device.`, 'success')
+    if (res.conflicts > 0) this.ctx.ui.toast(t('Merged changes from another device. {count} {edits} overlapped; the newer one was kept.', { count: res.conflicts, edits: res.conflicts > 1 ? t('edits') : t('edit') }), 'info')
+    if (res.rescued > 0) this.ctx.ui.toast(t('{count} {ideas} moved to the central idea after a conflicting move.', { count: res.rescued, ideas: res.rescued > 1 ? t('ideas') : t('idea') }), 'info')
+    if (manual)
+      this.ctx.ui.toast(
+        n
+          ? t('Synced. {count} {maps} updated from the cloud.', { count: n, maps: n > 1 ? t('maps') : t('map') })
+          : res.pushed
+            ? t('Synced. Your changes are in the cloud.')
+            : failed.length
+              ? t('Synced the rest.')
+              : t('Already up to date.'),
+        failed.length ? 'info' : 'success',
+      )
+    else if (n) this.ctx.ui.toast(t('Synced. {count} {maps} updated from another device.', { count: n, maps: n > 1 ? t('maps') : t('map') }), 'success')
   }
 }
 

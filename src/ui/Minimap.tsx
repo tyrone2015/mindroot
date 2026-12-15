@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { LayoutResult } from '../core/layout'
 import type { MapDoc } from '../core/types'
 import { makeVisualContext } from '../core/visual'
+import { t } from '../i18n'
 import { useDoc } from '../state/doc'
 import { useUi } from '../state/ui'
 import { setView, useView } from '../state/view'
@@ -83,7 +84,7 @@ export function Minimap({ doc, layout }: { doc: MapDoc; layout: LayoutResult }) 
   return (
     <canvas
       ref={ref}
-      aria-label="Minimap"
+      aria-label={t('Minimap')}
       className="glass absolute bottom-3 left-3 z-10 hidden cursor-pointer rounded-xl sm:block"
       style={{ width: W, height: H, touchAction: 'none' }}
       onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); panTo(e) }}

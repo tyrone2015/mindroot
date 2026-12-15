@@ -1,10 +1,12 @@
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { ArrowUpRight, Hash, Link2, Minus, NotebookText, SquareCheckBig } from 'lucide-react'
+import { ArrowUpRight, Check, Hash, Link2, Minus, NotebookText, Plus, SquareCheckBig } from 'lucide-react'
 import { PLACEHOLDER, type NodeMetrics } from '../core/measure'
-import type { Box, MindNode } from '../core/types'
+import { effectiveProgress, taskStatusOf } from '../core/tasks'
+import type { Box, MindNode, NodeProgress } from '../core/types'
 import { isRtl, type NodeVisual } from '../core/visual'
 import { addChild, addSibling, endEdit, setDraft, useDoc } from '../state/doc'
 import { NodeIcon } from './icons'
+import { t } from '../i18n'
 
 export interface NodeViewProps {
   node: MindNode
@@ -48,6 +50,10 @@ function NodeViewImpl({ node, box, m, vis, side, selected, editing, dim, soft, s
     .filter(Boolean)
     .join(' ')
   const textW = box.w - m.padX * 2 - m.iconW - m.badgeW
+  const progress = effectiveProgress(node)
+  const tracked = node.done !== undefined || node.due !== undefined || node.progress !== undefined
+  const status = taskStatusOf(node)
+  const statusLabel = status === 'done' ? t('Done') : status === 'in-progress' ? t('In progress') : t('Not started')
 
   return (
     <div
@@ -58,7 +64,7 @@ function NodeViewImpl({ node, box, m, vis, side, selected, editing, dim, soft, s
       aria-level={level}
       aria-selected={selected}
       aria-expanded={node.children.length ? !node.collapsed : undefined}
-      aria-label={node.text.replace(/\s+/g, ' ').trim() || 'New idea'}
+      aria-label={node.text.replace(/\s+/g, ' ').trim() || t('New idea')}
     >
       <div style={{ display: 'flex', padding: `${m.padY}px ${m.padX}px 0`, height: m.lines.length * m.lineH }}>
         {node.icon && (
@@ -70,7 +76,7 @@ function NodeViewImpl({ node, box, m, vis, side, selected, editing, dim, soft, s
           {editing ? (
             <Editor node={node} m={m} width={textW} />
           ) : node.text === '' ? (
-            <div className="node-text" style={{ opacity: 0.55, height: m.lineH }}>{PLACEHOLDER}</div>
+            <div className="node-text" style={{ opacity: 0.55, height: m.lineH }}>{t(PLACEHOLDER)}</div>
           ) : (
             m.lines.map((line, i) => (
               <div key={i} className="node-text" dir={isRtl(line) ? 'rtl' : 'ltr'} style={{ height: m.lineH }}>
@@ -82,19 +88,19 @@ function NodeViewImpl({ node, box, m, vis, side, selected, editing, dim, soft, s
         {m.badgeW > 0 && (
           <span style={{ width: m.badgeW, flex: 'none', display: 'flex', gap: 2, justifyContent: 'flex-end', alignItems: 'flex-start', height: m.lineH, paddingTop: (m.lineH - 14) / 2 }}>
             {node.notes?.trim() && (
-              <span data-badge="notes" title="Has notes" style={badge}><NotebookText size={13} /></span>
+              <span data-badge="notes" title={t('Has notes')} style={badge}><NotebookText size={13} /></span>
             )}
             {node.link && (
               <span data-badge="link" title={node.link} style={badge}><Link2 size={13} /></span>
             )}
             {node.checklist?.length ? (
-              <span data-badge="check" title="Checklist" style={badge}><SquareCheckBig size={13} /></span>
+              <span data-badge="check" title={t('Checklist')} style={badge}><SquareCheckBig size={13} /></span>
             ) : null}
             {node.mapLink ? (
-              <span data-badge="maplink" title="Linked map (click to open)" style={badge}><ArrowUpRight size={13} /></span>
+              <span data-badge="maplink" title={t('Linked map (click to open)')} style={badge}><ArrowUpRight size={13} /></span>
             ) : null}
             {node.tags?.length ? (
-              <span data-badge="tags" title={node.tags.map((t) => `#${t}`).join(' ')} style={badge}><Hash size={13} /></span>
+              <span data-badge="tags" title={node.tags.map((tag) => `#${tag}`).join(' ')} style={badge}><Hash size={13} /></span>
             ) : null}
           </span>
         )}
@@ -115,13 +121,32 @@ function NodeViewImpl({ node, box, m, vis, side, selected, editing, dim, soft, s
           {peer.name}
         </span>
       )}
+      {/* Always on the node: an empty ring starts the task at 25%, a filled one cycles 25 → 50 → 75 → 100 → off. */}
+      <button
+        type="button"
+        data-progress={node.id}
+        className={progress === undefined ? 'progress-badge is-empty' : 'progress-badge'}
+        style={{ left: -10, top: -10 }}
+        title={progress === undefined ? t('Set task progress') : t('Progress {percent}% · click to change', { percent: progress })}
+        aria-label={progress === undefined ? t('Set task progress') : t('Progress {percent} percent. Click to change.', { percent: progress })}
+      >
+        <ProgressRing value={progress} />
+        {progress === undefined
+          ? <Plus size={10} strokeWidth={2.75} aria-hidden="true" style={{ position: 'relative', opacity: 0.8 }} />
+          : progress === 100
+            ? <Check size={12} strokeWidth={3} aria-hidden="true" style={{ position: 'relative', color: 'var(--accent)' }} />
+            : <span className="progress-num" aria-hidden="true">{progress}</span>}
+      </button>
+      {tracked && (
+        <span className="status-chip task-status" data-status={status} data-task-status={node.id}>{statusLabel}</span>
+      )}
       {node.children.length > 0 && (
         <button
           data-collapse={node.id}
           className={node.collapsed ? 'collapse-dot' : 'collapse-btn'}
           style={{ ['--dotc' as string]: vis.accent, ...buttonPosition(side, box.w, box.h, node.collapsed ? 22 : 20, -6) }}
-          aria-label={node.collapsed ? `Expand (${node.children.length} hidden)` : 'Collapse'}
-          title={node.collapsed ? 'Expand (Space)' : 'Collapse (Space)'}
+          aria-label={node.collapsed ? t('Expand ({count} hidden)', { count: node.children.length }) : t('Collapse')}
+          title={node.collapsed ? t('Expand (Space)') : t('Collapse (Space)')}
         >
           {node.collapsed ? node.children.length : <Minus size={12} strokeWidth={2.75} />}
         </button>
@@ -146,6 +171,30 @@ function buttonPosition(side: 'left' | 'right' | 'up' | 'down', w: number, h: nu
 }
 
 const badge: CSSProperties = { display: 'grid', placeItems: 'center', width: 16, height: 14, opacity: 0.8 }
+
+/** A small quarter ring that fills up as the task progresses (25, 50 or 75 percent). */
+function ProgressRing({ value }: { value?: NodeProgress }) {
+  const r = 8.4
+  const c = 2 * Math.PI * r
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" className="progress-ring">
+      <circle cx="10" cy="10" r={r} fill="none" stroke="var(--line-strong)" strokeWidth="2" />
+      {value !== undefined && (
+        <circle
+          cx="10"
+          cy="10"
+          r={r}
+          fill="none"
+          stroke="var(--accent)"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeDasharray={`${(c * value) / 100} ${c}`}
+          transform="rotate(-90 10 10)"
+        />
+      )}
+    </svg>
+  )
+}
 
 /** In-place text editor. Its draft text feeds the layout so the node grows while you type. */
 function Editor({ node, m, width }: { node: MindNode; m: NodeMetrics; width: number }) {
@@ -179,7 +228,7 @@ function Editor({ node, m, width }: { node: MindNode; m: NodeMetrics; width: num
       rows={m.lines.length}
       spellCheck
       lang={rtl ? 'fa' : undefined}
-      placeholder={PLACEHOLDER}
+      placeholder={t(PLACEHOLDER)}
       style={{ font: 'inherit', lineHeight: `${m.lineH}px`, height: m.lines.length * m.lineH, width: Math.max(width, 20) }}
       onChange={(e) => {
         setValue(e.target.value)

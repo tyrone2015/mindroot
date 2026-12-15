@@ -1,4 +1,6 @@
-import type { MapDoc } from './types'
+import { PROGRESS_STEPS, type MapDoc, type MindNode, type NodeProgress } from './types'
+
+export type TaskStatus = 'not-started' | 'in-progress' | 'done'
 
 export interface TaskItem {
   nodeId: string
@@ -6,6 +8,9 @@ export interface TaskItem {
   /** `YYYY-MM-DD`, local calendar day. */
   due?: string
   done: boolean
+  progress?: NodeProgress
+  /** Optional so tasks remembered in an older digest still load. */
+  status?: TaskStatus
   checklist?: { done: number; total: number }
 }
 
@@ -22,6 +27,47 @@ export interface TaskBuckets {
   later: MapTask[]
   noDate: MapTask[]
   done: MapTask[]
+}
+
+/** The next step of the progress ring: 25 → 50 → 75 → 100 → none (undefined). */
+export function nextProgress(current?: NodeProgress): NodeProgress | undefined {
+  const i = current === undefined ? -1 : PROGRESS_STEPS.indexOf(current)
+  return i + 1 < PROGRESS_STEPS.length ? PROGRESS_STEPS[i + 1] : undefined
+}
+
+/** What the status label says, derived from the percentage (and the older `done` flag). */
+export function taskStatusOf(n: { done?: boolean; progress?: NodeProgress }): TaskStatus {
+  if (n.done === true || n.progress === 100) return 'done'
+  if (n.progress !== undefined) return 'in-progress'
+  return 'not-started'
+}
+
+/** The percentage a node shows: its progress, or 100 when only the legacy `done` flag is set. */
+export function effectiveProgress(n: { done?: boolean; progress?: NodeProgress }): NodeProgress | undefined {
+  if (n.progress !== undefined) return n.progress
+  return n.done === true ? 100 : undefined
+}
+
+/** Set the percentage and keep `done` in step: 100 % is done, any other step is not done. */
+export function setProgress(n: MindNode, p: NodeProgress | undefined): void {
+  if (p === undefined) {
+    delete n.progress
+    n.done = false
+  } else {
+    n.progress = p
+    n.done = p === 100
+  }
+}
+
+/** Tick or untick a task, moving its percentage with it (done = 100 %, not done = no progress). */
+export function setTaskDone(n: MindNode, done: boolean): void {
+  if (done) {
+    n.done = true
+    n.progress = 100
+  } else {
+    n.done = false
+    if (n.progress === 100) delete n.progress
+  }
 }
 
 /** A real calendar date in `YYYY-MM-DD` form (so `2026-02-30` is not one). */
@@ -45,17 +91,20 @@ export function addDays(date: string, n: number): string {
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)
 }
 
-/** Nodes with a due date or a done state. */
+/** Nodes with a due date, a progress ring or a done state. */
 export function collectTasks(doc: MapDoc): TaskItem[] {
   const out: TaskItem[] = []
   for (const n of Object.values(doc.nodes)) {
-    if (n.due === undefined && n.done === undefined) continue
+    if (n.due === undefined && n.done === undefined && n.progress === undefined) continue
     const total = n.checklist?.length ?? 0
+    const progress = effectiveProgress(n)
     out.push({
       nodeId: n.id,
       text: n.text.replace(/\s+/g, ' ').trim() || 'New idea',
       ...(n.due ? { due: n.due } : {}),
-      done: n.done === true,
+      done: n.done === true || n.progress === 100,
+      ...(progress !== undefined ? { progress } : {}),
+      status: taskStatusOf(n),
       ...(total ? { checklist: { done: n.checklist!.filter((c) => c.done).length, total } } : {}),
     })
   }

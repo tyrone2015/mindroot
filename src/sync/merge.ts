@@ -26,12 +26,17 @@ export interface MergeResult {
   rescued: number
 }
 
-function canon(v: unknown): string {
+/** Keys that would change an object's prototype if they were assigned the usual way. */
+const UNSAFE_KEY = (k: string) => k === '__proto__' || k === 'constructor' || k === 'prototype'
+
+/** A version of `v` that is cheap to compare. Bounded depth: a hostile file can be nested deeply. */
+function canon(v: unknown, depth = 0): string {
+  if (depth > 64) return '…'
   if (v === undefined) return 'u'
-  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']'
+  if (Array.isArray(v)) return '[' + v.map((x) => canon(x, depth + 1)).join(',') + ']'
   if (v && typeof v === 'object') {
     const o = v as Rec
-    return '{' + Object.keys(o).sort().filter((k) => o[k] !== undefined).map((k) => JSON.stringify(k) + ':' + canon(o[k])).join(',') + '}'
+    return '{' + Object.keys(o).sort().filter((k) => o[k] !== undefined).map((k) => JSON.stringify(k) + ':' + canon(o[k], depth + 1)).join(',') + '}'
   }
   return JSON.stringify(v)
 }
@@ -83,8 +88,11 @@ class Merger {
     if (canon(t) === canon(b)) return o
     if (!o) return t // we deleted it, they edited it: keep the edit
     if (!t) return o
-    const out: Rec = {}
+    // Null prototype: a key such as `__proto__` from a parsed file can then never change the
+    // prototype of this object (or of anything built from it later).
+    const out: Rec = Object.create(null)
     for (const k of new Set([...Object.keys(o), ...Object.keys(t), ...Object.keys(b ?? {})])) {
+      if (UNSAFE_KEY(k)) continue
       const v = k === 'children' || k === 'ids' ? this.children(b?.[k], o[k], t[k]) : this.scalar(k, b?.[k], o[k], t[k])
       if (v !== undefined) out[k] = v
     }
@@ -92,7 +100,7 @@ class Merger {
   }
 
   table(b: Record<string, Rec>, o: Record<string, Rec>, t: Record<string, Rec>): Record<string, Rec> {
-    const out: Record<string, Rec> = {}
+    const out: Record<string, Rec> = Object.create(null)
     for (const id of new Set([...Object.keys(b), ...Object.keys(o), ...Object.keys(t)])) {
       const r = this.record(b[id], o[id], t[id])
       if (r) out[id] = r
@@ -151,8 +159,9 @@ export function mergeDocs(base: RawDoc | null, ours: RawDoc, theirs: RawDoc): Me
     const v = m.scalar(k, B.header[k], O.header[k], T.header[k])
     if (v !== undefined) header[k] = v
   }
-  const meta: Rec = {}
+  const meta: Rec = Object.create(null)
   for (const k of new Set([...Object.keys(O.header.meta ?? {}), ...Object.keys(T.header.meta ?? {})])) {
+    if (UNSAFE_KEY(k)) continue
     if (k === 'updatedAt') meta[k] = Math.max(O.header.meta?.[k] ?? 0, T.header.meta?.[k] ?? 0)
     else if (k === 'createdAt') meta[k] = Math.min(O.header.meta?.[k] ?? Infinity, T.header.meta?.[k] ?? Infinity)
     // Derived from the nodes. `syncMeta` rebuilds them below, so comparing them would only report a conflict

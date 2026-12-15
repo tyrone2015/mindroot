@@ -1,7 +1,7 @@
 name: Release
 
-# Builds installers for macOS (Apple Silicon + Intel), Windows and Linux and attaches them to a
-# DRAFT GitHub release. Start it by pushing a tag:   git tag v0.2.0 && git push origin v0.2.0
+# Builds installers for macOS (Apple Silicon + Intel), Windows and Linux and publishes them to a
+# GitHub release. Start it by pushing a tag:   git tag v0.3.0 && git push origin v0.3.0
 # (or run it by hand from the Actions tab). See docs/releasing.md.
 
 on:
@@ -51,7 +51,7 @@ jobs:
             target: aarch64-apple-darwin
             args: --target aarch64-apple-darwin
           - name: macOS (Intel)
-            os: macos-latest
+            os: macos-15-intel
             target: x86_64-apple-darwin
             args: --target x86_64-apple-darwin
           - name: Linux
@@ -131,8 +131,7 @@ jobs:
             Installers for macOS (Apple Silicon and Intel), Windows and Linux.
 
             These builds are not code-signed unless signing secrets were set. See "Installing an unsigned build" in docs/releasing.md.
-          releaseDraft: true
-          includeUpdaterJson: true
+          releaseDraft: false
           prerelease: false
 
       - name: Build and release (unsigned installers)
@@ -140,9 +139,6 @@ jobs:
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # action-v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Signs the update files (latest.json and the .sig files) so installed apps accept them. See docs/releasing.md.
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tauriScript: pnpm tauri
           args: ${{ matrix.args }}
@@ -152,6 +148,5 @@ jobs:
             Installers for macOS (Apple Silicon and Intel), Windows and Linux.
 
             These builds are not code-signed unless signing secrets were set. See "Installing an unsigned build" in docs/releasing.md.
-          releaseDraft: true
-          includeUpdaterJson: true
+          releaseDraft: false
           prerelease: false

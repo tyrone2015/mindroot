@@ -1,5 +1,6 @@
-import { useEffect } from 'react'
+import { Fragment, useEffect } from 'react'
 import { isTauri } from '../io/env'
+import { t, useLocale } from '../i18n'
 import { builtinPlugins } from '../plugins/builtin'
 import { discoverPlugins, importFromBlob, tauriPluginFiles } from '../plugins/external'
 import { emitAndWait, startPlugins } from '../plugins/host'
@@ -42,8 +43,8 @@ async function installCapture() {
   const { listen } = await import('@tauri-apps/api/event')
   await listen<{ text: string }>('capture:add', (e) => {
     appendToInbox(e.payload.text)
-      .then(() => toast('Added to your Inbox', 'success'))
-      .catch((err) => toast(`Could not add to the Inbox: ${err instanceof Error ? err.message : err}`, 'error'))
+      .then(() => toast(t('Added to your Inbox'), 'success'))
+      .catch((err) => toast(t('Could not add to the Inbox: {error}', { error: err instanceof Error ? err.message : String(err) }), 'error'))
   })
   await registerCaptureShortcut(getShortcut())
   installUpdateCheck()
@@ -55,7 +56,7 @@ function installUpdateCheck() {
   setTimeout(() => {
     void updater.check().then(() => {
       const s = useUpdater.getState().state
-      if (s.kind === 'available') toast(`Mindroot ${s.version} is available`, 'info', { label: 'See details', run: () => ui.setSettings(true, 'general') }, 12_000)
+      if (s.kind === 'available') toast(t('Mindroot {version} is available', { version: s.version }), 'info', { label: t('See details'), run: () => ui.setSettings(true, 'general') }, 12_000)
     })
   }, 8000)
 }
@@ -87,6 +88,8 @@ async function installCloseHandler() {
 
 export function App() {
   const route = useUi((s) => s.route)
+  // A language change rebuilds the tree once, so every `t()` text is read again in the new language.
+  const locale = useLocale((s) => s.locale)
 
   useEffect(() => {
     if (!started) {
@@ -125,7 +128,7 @@ export function App() {
 
   if (route.name === 'capture') return <Capture />
   return (
-    <>
+    <Fragment key={locale}>
       {route.name === 'editor' ? <Editor key={route.id} id={route.id} /> : route.name === 'tasks' ? <TasksView /> : <Dashboard />}
       {route.name === 'editor' && <Toasts />}
       <HelpDialog />
@@ -133,6 +136,6 @@ export function App() {
       <SettingsDialog />
       <PromptDialog />
       <ConfirmDialog />
-    </>
+    </Fragment>
   )
 }

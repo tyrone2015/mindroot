@@ -21,7 +21,7 @@ const MESSAGE_AWARENESS = 1
 
 /**
  * @param {{ secret: string, dataDir?: string, port?: number, host?: string, maxRooms?: number, maxClientsPerRoom?: number,
- *           maxMessageBytes?: number, saveDelayMs?: number, idleMs?: number }} opts
+ *           maxMessageBytes?: number, maxRoomBytes?: number, saveDelayMs?: number, idleMs?: number }} opts
  * @returns {Promise<{ port: number, close(): Promise<void> }>}
  */
 export async function createRelay(opts) {
@@ -33,6 +33,7 @@ export async function createRelay(opts) {
     maxRooms = 50,
     maxClientsPerRoom = 20,
     maxMessageBytes = 10 * 1024 * 1024,
+    maxRoomBytes = 32 * 1024 * 1024,
     saveDelayMs = 2000,
     idleMs = 60_000,
   } = opts
@@ -68,8 +69,18 @@ export async function createRelay(opts) {
     }
     const awareness = new awarenessProtocol.Awareness(doc)
     awareness.setLocalState(null)
-    room = { name, doc, awareness, conns: new Map(), saveTimer: null, idleTimer: null }
+    room = { name, doc, awareness, conns: new Map(), saveTimer: null, idleTimer: null, updateBytes: 0 }
     doc.on('update', (update, origin) => {
+      // A participant with the room token can otherwise grow the document until the relay runs
+      // out of memory or disk. Every update adds bytes to the document's history, so counting
+      // them bounds the room without re-encoding the whole document on each message.
+      room.updateBytes += update.byteLength
+      if (room.updateBytes > maxRoomBytes) {
+        for (const ws of room.conns.keys()) {
+          try { ws.close(4429, 'room is too large') } catch { /* already gone */ }
+        }
+        return
+      }
       const enc = encoding.createEncoder()
       encoding.writeVarUint(enc, MESSAGE_SYNC)
       syncProtocol.writeUpdate(enc, update)

@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { PLUGIN_API_VERSION, SUPPORTED_API_VERSIONS, type Plugin, type PluginManifest, type PluginPermission } from './types'
 
 /**
@@ -20,14 +21,14 @@ export type ModuleImporter = (code: string) => Promise<any>
 
 export function validateManifest(raw: unknown): PluginManifest | string {
   const m = raw as Partial<PluginManifest> | null
-  if (!m || typeof m !== 'object') return 'manifest.json is not an object'
-  if (typeof m.id !== 'string' || !ID.test(m.id) || m.id.includes('..')) return 'manifest "id" must be lower-case letters, digits, dots, dashes (e.g. acme.word-count)'
-  if (typeof m.name !== 'string' || !m.name.trim()) return 'manifest "name" is missing'
-  if (typeof m.version !== 'string') return 'manifest "version" is missing'
+  if (!m || typeof m !== 'object') return t('manifest.json is not an object')
+  if (typeof m.id !== 'string' || !ID.test(m.id) || m.id.includes('..')) return t('manifest "id" must be lower-case letters, digits, dots, dashes (e.g. acme.word-count)')
+  if (typeof m.name !== 'string' || !m.name.trim()) return t('manifest "name" is missing')
+  if (typeof m.version !== 'string') return t('manifest "version" is missing')
   const api = (m as { api?: unknown }).api
-  if (api !== undefined && !SUPPORTED_API_VERSIONS.includes(api as number)) return `needs plugin API ${String(api)}, this app has ${PLUGIN_API_VERSION}`
+  if (api !== undefined && !SUPPORTED_API_VERSIONS.includes(api as number)) return t('needs plugin API {api}, this app has {version}', { api: String(api), version: PLUGIN_API_VERSION })
   const main = m.main ?? 'index.js'
-  if (typeof main !== 'string' || !/^[A-Za-z0-9._-]+$/.test(main) || main.startsWith('.')) return 'manifest "main" must be a file name in the plugin folder'
+  if (typeof main !== 'string' || !/^[A-Za-z0-9._-]+$/.test(main) || main.startsWith('.')) return t('manifest "main" must be a file name in the plugin folder')
   const permissions = Array.isArray(m.permissions) ? m.permissions.filter((p): p is PluginPermission => p === 'native' || p === 'net' || p === 'secrets') : []
   return { id: m.id, name: m.name.trim(), version: m.version, description: typeof m.description === 'string' ? m.description : undefined, main, permissions }
 }
@@ -65,14 +66,14 @@ export async function discoverPlugins(files: PluginFiles, importer: ModuleImport
       continue
     }
     if (seen.has(m.id)) {
-      out.push({ plugin: { manifest: m, activate() {} }, builtin: false, error: `The id "${m.id}" is already used by another plugin.` })
+      out.push({ plugin: { manifest: m, activate() {} }, builtin: false, error: t('The id "{id}" is already used by another plugin.', { id: m.id }) })
       continue
     }
     seen.add(m.id)
     try {
       const mod = await importer(await files.read(dir, m.main!))
       const impl = mod?.default ?? mod?.plugin
-      if (!impl || typeof impl.activate !== 'function') throw new Error('the script must export default { activate(ctx) { ... } }')
+      if (!impl || typeof impl.activate !== 'function') throw new Error(t('the script must export default { activate(ctx) { ... } }'))
       out.push({ plugin: { manifest: m, activate: (ctx) => impl.activate(ctx), deactivate: () => impl.deactivate?.() }, builtin: false })
     } catch (e) {
       out.push({ plugin: { manifest: m, activate() {} }, builtin: false, error: e instanceof Error ? e.message : String(e) })

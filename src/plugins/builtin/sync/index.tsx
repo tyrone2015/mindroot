@@ -1,3 +1,4 @@
+import { t } from '../../../i18n'
 import type { Plugin } from '../../types'
 import { SyncController, setController } from './controller'
 import { SyncPanel } from './SyncPanel'
@@ -7,13 +8,13 @@ import { SyncStatus } from './SyncStatus'
 export const syncPlugin: Plugin = {
   manifest: {
     id: 'mindroot.sync',
-    name: 'Git sync',
+    name: t('Git sync'),
     version: '1.0.0',
-    description: 'Back up your maps to a private Git repository and keep several computers in step.',
+    description: t('Back up your maps to a private Git repository and keep several computers in step.'),
     permissions: ['native'],
   },
   async activate(ctx) {
-    ctx.settingsPanel.register({ title: 'Git sync', render: () => <SyncPanel desktop={ctx.isDesktop} /> })
+    ctx.settingsPanel.register({ title: t('Git sync'), render: () => <SyncPanel desktop={ctx.isDesktop} /> })
     if (!ctx.isDesktop || !ctx.native) return
     const c = new SyncController(ctx)
     setController(c)

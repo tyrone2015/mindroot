@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, X } from 'lucide-react'
+import { t } from '../i18n'
 import * as T from '../core/tree'
 import { commit, select, toggleCollapse, useDoc, useRenderDoc } from '../state/doc'
 import { ui } from '../state/ui'
@@ -128,11 +129,11 @@ export function Outline() {
   }
 
   return (
-    <aside aria-label="Outline" className="glass rise absolute bottom-3 left-3 top-14 z-20 flex w-[min(320px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl" style={{ background: 'var(--panel)' }}>
+    <aside aria-label={t('Outline')} className="glass rise absolute bottom-3 left-3 top-14 z-20 flex w-[min(320px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl" style={{ background: 'var(--panel)' }}>
       <div className="flex items-center justify-between border-b border-line px-3 py-2">
-        <div className="label">Outline</div>
+        <div className="label">{t('Outline')}</div>
         <span className="mr-auto ml-2 text-[11.5px] tabular-nums text-muted">{rows.length}</span>
-        <button className="btn icon" style={{ width: 26, height: 26 }} aria-label="Close outline" onClick={() => ui.setOutline(false)}><X size={15} /></button>
+        <button className="btn icon" style={{ width: 26, height: 26 }} aria-label={t('Close outline')} onClick={() => ui.setOutline(false)}><X size={15} /></button>
       </div>
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto" onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} role="tree" data-testid="outline-scroll">
         <div style={{ height: rows.length * ROW, position: 'relative' }}>
@@ -155,7 +156,7 @@ export function Outline() {
                 style={{ top: i * ROW, height: ROW, paddingLeft: 8 + r.depth * 16 }}
               >
                 {n.children.length ? (
-                  <button className="grid h-5 w-5 shrink-0 place-items-center rounded text-muted hover:text-ink" aria-label={n.collapsed ? 'Expand' : 'Collapse'} onClick={() => toggleCollapse([r.id])}>
+                  <button className="grid h-5 w-5 shrink-0 place-items-center rounded text-muted hover:text-ink" aria-label={n.collapsed ? t('Expand') : t('Collapse')} onClick={() => toggleCollapse([r.id])}>
                     {n.collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
                   </button>
                 ) : (
@@ -168,8 +169,8 @@ export function Outline() {
                   dir="auto"
                   spellCheck
                   value={lines[0]}
-                  title={lines.length > 1 ? 'This idea has more lines. Edit them on the map.' : undefined}
-                  placeholder="New idea"
+                  title={lines.length > 1 ? t('This idea has more lines. Edit them on the map.') : undefined}
+                  placeholder={t('New idea')}
                   onFocus={() => {
                     if (!(selection.length === 1 && selection[0] === r.id)) select([r.id])
                   }}
@@ -185,7 +186,7 @@ export function Outline() {
           })}
         </div>
       </div>
-      <p className="border-t border-line px-3 py-1.5 text-[11.5px] text-muted">Enter new idea · Tab indent · ⇧Tab outdent · ⌥↑↓ move</p>
+      <p className="border-t border-line px-3 py-1.5 text-[11.5px] text-muted">{t('Enter new idea · Tab indent · ⇧Tab outdent · ⌥↑↓ move')}</p>
     </aside>
   )
 }

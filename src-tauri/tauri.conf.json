@@ -39,7 +39,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' blob:; img-src 'self' data: blob: https: http:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost wss: ws://localhost:* ws://127.0.0.1:*"
+      "csp": "default-src 'self'; script-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost wss: ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
     }
   },
   "bundle": {
@@ -53,13 +53,13 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "createUpdaterArtifacts": true
+    "createUpdaterArtifacts": false
   },
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDkzNEVDQkE4NDBBMzFFNDUKUldSRkhxTkFxTXRPa3dWWTY5Zk9Zb0M5UUhTQ2ZpN0NhRlFvMzdwMU9zTjJpU3lIZHlwa3B6NkIK",
       "endpoints": [
-        "https://github.com/falhad/mindroot/releases/latest/download/latest.json"
+        "https://github.com/tyrone2015/mindroot/releases/latest/download/latest.json"
       ]
     }
   }

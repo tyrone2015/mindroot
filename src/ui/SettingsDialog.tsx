@@ -9,6 +9,7 @@ import { isMac, isTauri } from '../io/env'
 import { getSecretStore, setSecretStore, type SecretStore } from '../io/secretStore'
 import { forgetPluginEnabled, setPluginEnabled, useRegistry, type PluginRecord } from '../plugins/host'
 import { applyTheme, ui, useUi } from '../state/ui'
+import { LOCALES, setLocale, t, useLocale } from '../i18n'
 import { Modal } from './Overlays'
 
 export function SettingsDialog() {
@@ -35,20 +36,20 @@ function Inner() {
   }, [active])
 
   return (
-    <Modal onClose={() => ui.setSettings(false)} label="Settings" width={860} top="7vh">
+    <Modal onClose={() => ui.setSettings(false)} label={t('Settings')} width={860} top="7vh">
       <div className="flex items-center justify-between border-b border-line px-5 py-3">
-        <h2 className="text-[15px] font-semibold">Settings</h2>
-        <button className="btn icon" aria-label="Close" onClick={() => ui.setSettings(false)}><X size={16} /></button>
+        <h2 className="text-[15px] font-semibold">{t('Settings')}</h2>
+        <button className="btn icon" aria-label={t('Close')} onClick={() => ui.setSettings(false)}><X size={16} /></button>
       </div>
-      <div className="grid min-h-[420px] max-h-[74vh] sm:grid-cols-[210px_1fr]">
+      <div className="settings-body">
         {/* a phone: one row of tabs that scrolls sideways, so the panel gets the screen; wider: a column */}
-        <nav ref={navRef} className="flex gap-1 overflow-x-auto border-b border-line p-2 sm:block sm:space-y-0.5 sm:overflow-x-visible sm:overflow-y-auto sm:border-b-0 sm:border-r sm:p-2.5" aria-label="Settings sections">
-          {nav('general', 'General', <Settings2 size={15} />)}
-          {nav('plugins', 'Plugins', <Blocks size={15} />)}
-          {panels.length > 0 && <div className="label hidden px-2.5 pb-1 pt-3 sm:block">Plugin settings</div>}
+        <nav ref={navRef} className="settings-nav flex min-h-0 gap-1 overflow-x-auto border-b border-line p-2 sm:block sm:space-y-0.5 sm:overflow-x-visible sm:overflow-y-auto sm:border-b-0 sm:border-r sm:p-2.5" aria-label={t('Settings sections')}>
+          {nav('general', t('General'), <Settings2 size={15} />)}
+          {nav('plugins', t('Plugins'), <Blocks size={15} />)}
+          {panels.length > 0 && <div className="label hidden px-2.5 pb-1 pt-3 sm:block">{t('Plugin settings')}</div>}
           {panels.map((p) => nav(p.pluginId, p.title, <Puzzle size={15} />))}
         </nav>
-        <div className="overflow-y-auto p-5">
+        <div className="settings-pane min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-5">
           {active === 'general' && <General />}
           {active === 'plugins' && <Plugins />}
           {panel && (
@@ -65,11 +66,21 @@ function Inner() {
 
 function General() {
   const mode = useUi((s) => s.themeMode)
-  const opts = [['light', 'Light', Sun], ['dark', 'Dark', Moon], ['system', 'System', Monitor]] as const
+  const locale = useLocale((s) => s.locale)
+  const opts = [['light', t('Light'), Sun], ['dark', t('Dark'), Moon], ['system', t('System'), Monitor]] as const
   return (
     <div className="space-y-6">
       <section>
-        <div className="label mb-2">Appearance</div>
+        <div className="label mb-2">{t('Language')}</div>
+        <div className="seg" role="radiogroup" aria-label={t('Language')}>
+          {LOCALES.map((l) => (
+            <button key={l.id} role="radio" aria-checked={locale === l.id} className={locale === l.id ? 'on' : ''} onClick={() => setLocale(l.id)}>{l.name}</button>
+          ))}
+        </div>
+        <p className="mt-2 text-[12.5px] text-muted">{t('The language of the interface, menus and messages.')}</p>
+      </section>
+      <section>
+        <div className="label mb-2">{t('Appearance')}</div>
         <div className="seg">
           {opts.map(([id, label, Icon]) => (
             <button key={id} className={mode === id ? 'on' : ''} onClick={() => applyTheme(id)}><Icon size={13} className="mr-1 inline" /> {label}</button>
@@ -77,8 +88,8 @@ function General() {
         </div>
       </section>
       <section>
-        <div className="label mb-2">Keyboard</div>
-        <button className="btn bordered" onClick={() => { ui.setSettings(false); ui.setHelp(true) }}>Show all shortcuts</button>
+        <div className="label mb-2">{t('Keyboard')}</div>
+        <button className="btn bordered" onClick={() => { ui.setSettings(false); ui.setHelp(true) }}>{t('Show all shortcuts')}</button>
       </section>
       {isTauri && <UpdateSettings />}
       {isTauri && <CaptureSettings />}
@@ -97,31 +108,31 @@ function UpdateSettings() {
   const busy = state.kind === 'checking' || state.kind === 'downloading'
   return (
     <section>
-      <div className="label mb-2">Updates</div>
-      <p className="mb-2.5 text-[12.5px] text-muted">You have Mindroot {current || '…'}.</p>
+      <div className="label mb-2">{t('Updates')}</div>
+      <p className="mb-2.5 text-[12.5px] text-muted">{t('You have Mindroot {version}.', { version: current || '…' })}</p>
       <div className="flex flex-wrap items-center gap-2.5">
         {state.kind === 'available' ? (
-          <button className="btn primary" onClick={() => void updater.install()}>Install version {state.version}</button>
+          <button className="btn primary" onClick={() => void updater.install()}>{t('Install version {version}', { version: state.version })}</button>
         ) : state.kind === 'ready' ? (
-          <button className="btn primary" onClick={() => void updater.restart()}>Restart to finish the update</button>
+          <button className="btn primary" onClick={() => void updater.restart()}>{t('Restart to finish the update')}</button>
         ) : (
-          <button className="btn bordered" disabled={busy} onClick={() => void updater.check()}>{state.kind === 'checking' ? 'Checking…' : 'Check for updates'}</button>
+          <button className="btn bordered" disabled={busy} onClick={() => void updater.check()}>{state.kind === 'checking' ? t('Checking…') : t('Check for updates')}</button>
         )}
         <label className="flex cursor-pointer items-center gap-2 text-[12.5px]">
           <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={auto} onChange={(e) => { setAuto(e.target.checked); setAutoCheck(e.target.checked) }} />
-          Check when Mindroot starts
+          {t('Check when Mindroot starts')}
         </label>
       </div>
       <div className="mt-2.5 text-[12.5px]" role="status" aria-live="polite" data-testid="update-status">
-        {state.kind === 'uptodate' && 'You have the latest version.'}
+        {state.kind === 'uptodate' && t('You have the latest version.')}
         {state.kind === 'available' && (
           <div>
-            <b>Version {state.version} is available.</b>
+            <b>{t('Version {version} is available.', { version: state.version })}</b>
             {state.notes && <p className="mt-1 whitespace-pre-wrap text-muted" dir="auto">{state.notes}</p>}
           </div>
         )}
-        {state.kind === 'downloading' && `Downloading… ${state.percent}%`}
-        {state.kind === 'ready' && `Version ${state.version} is installed. Restart to use it.`}
+        {state.kind === 'downloading' && t('Downloading… {percent}%', { percent: state.percent })}
+        {state.kind === 'ready' && t('Version {version} is installed. Restart to use it.', { version: state.version })}
         {state.kind === 'error' && <span style={{ color: 'var(--danger)' }}>{state.message}</span>}
       </div>
     </section>
@@ -149,22 +160,22 @@ function SecretSettings() {
       setBusy(false)
     }
   }
-  const opts: [SecretStore, string][] = [['file', 'App file'], ['keychain', 'System keychain']]
+  const opts: [SecretStore, string][] = [['file', t('App file')], ['keychain', t('System keychain')]]
   return (
     <section>
-      <div className="label mb-2">Secret keys</div>
-      <p className="mb-2.5 text-[12.5px] text-muted">Where Mindroot keeps your API keys and relay secrets. They never go into a map or into Git.</p>
-      <div className="seg" role="radiogroup" aria-label="Place for secret keys">
+      <div className="label mb-2">{t('Secret keys')}</div>
+      <p className="mb-2.5 text-[12.5px] text-muted">{t('Where Mindroot keeps your API keys and relay secrets. They never go into a map or into Git.')}</p>
+      <div className="seg" role="radiogroup" aria-label={t('Place for secret keys')}>
         {opts.map(([id, label]) => (
           <button key={id} role="radio" aria-checked={mode === id} disabled={busy || mode === null} className={mode === id ? 'on' : ''} onClick={() => void change(id)}>{label}</button>
         ))}
       </div>
       <p className="mt-2.5 text-[12.5px] text-muted" role="status" aria-live="polite" data-testid="secret-store-status">
         {error ? <span style={{ color: 'var(--danger)' }}>{error}</span>
-          : mode === 'file' ? 'A file in the app data folder that only your user account can read. There is no password dialog.'
+          : mode === 'file' ? t('A file in the app data folder that only your user account can read. There is no password dialog.')
           : mode === 'keychain' ? (isMac
-            ? 'The macOS keychain. macOS asks for your password after each update of Mindroot, because the app is not signed by Apple yet.'
-            : 'The keychain of your system.')
+            ? t('The macOS keychain. macOS asks for your password after each update of Mindroot, because the app is not signed by Apple yet.')
+            : t('The keychain of your system.'))
           : '…'}
       </p>
     </section>
@@ -180,26 +191,26 @@ function CaptureSettings() {
     const ok = await registerCaptureShortcut(shortcut.trim() || DEFAULT_SHORTCUT)
     if (ok) {
       setShortcut(shortcut)
-      setMsg({ ok: true, text: `Press ${shortcut.trim() || DEFAULT_SHORTCUT} anywhere to capture a thought.` })
+      setMsg({ ok: true, text: t('Press {shortcut} anywhere to capture a thought.', { shortcut: shortcut.trim() || DEFAULT_SHORTCUT }) })
     } else {
       await registerCaptureShortcut(getShortcut()) // put the old one back
-      setMsg({ ok: false, text: 'That shortcut is not valid or another app uses it. The old one still works.' })
+      setMsg({ ok: false, text: t('That shortcut is not valid or another app uses it. The old one still works.') })
     }
   }
   return (
     <section>
-      <div className="label mb-2">Quick capture</div>
-      <p className="mb-2.5 text-[12.5px] text-muted">A small window opens from anywhere on your computer. Type a thought, press Enter, and it is added to one map.</p>
+      <div className="label mb-2">{t('Quick capture')}</div>
+      <p className="mb-2.5 text-[12.5px] text-muted">{t('A small window opens from anywhere on your computer. Type a thought, press Enter, and it is added to one map.')}</p>
       <div className="grid gap-2.5 sm:grid-cols-[1fr_auto]">
         <label className="text-[12.5px]">
-          <span className="mb-1 block text-muted">Shortcut, for example Alt+Shift+Space or CommandOrControl+Shift+N</span>
-          <input className="field" aria-label="Capture shortcut" value={shortcut} spellCheck={false} onChange={(e) => setShortcutText(e.target.value)} />
+          <span className="mb-1 block text-muted">{t('Shortcut, for example Alt+Shift+Space or CommandOrControl+Shift+N')}</span>
+          <input className="field" aria-label={t('Capture shortcut')} value={shortcut} spellCheck={false} onChange={(e) => setShortcutText(e.target.value)} />
         </label>
-        <button className="btn bordered self-end" onClick={() => void apply()}>Apply</button>
+        <button className="btn bordered self-end" onClick={() => void apply()}>{t('Apply')}</button>
       </div>
       <label className="mt-2.5 block text-[12.5px]">
-        <span className="mb-1 block text-muted">Map that collects the notes</span>
-        <input className="field" aria-label="Inbox map name" dir="auto" value={inbox} onChange={(e) => { setInbox(e.target.value); setInboxName(e.target.value) }} />
+        <span className="mb-1 block text-muted">{t('Map that collects the notes')}</span>
+        <input className="field" aria-label={t('Inbox map name')} dir="auto" value={inbox} onChange={(e) => { setInbox(e.target.value); setInboxName(e.target.value) }} />
       </label>
       {msg && <p className="mt-2 text-[12.5px]" role="status" style={{ color: msg.ok ? undefined : 'var(--danger)' }}>{msg.text}</p>}
     </section>
@@ -215,17 +226,17 @@ function Plugins() {
   }, [])
   return (
     <div className="space-y-4">
-      <p className="text-[13px] text-muted">Plugins add commands, status chips and settings. Built-in plugins use the same plugin API as the ones you install.</p>
+      <p className="text-[13px] text-muted">{t('Plugins add commands, status chips and settings. Built-in plugins use the same plugin API as the ones you install.')}</p>
       <ul className="space-y-2">
         {plugins.map((p) => <PluginRow key={p.manifest.id} p={p} />)}
       </ul>
       <PluginGallery />
       {isTauri && (
         <div className="rounded-xl border border-dashed border-[var(--line-strong)] p-3.5 text-[12.5px] text-muted">
-          <div className="mb-1 flex items-center gap-1.5 font-medium text-ink"><FolderOpen size={14} /> Install a plugin</div>
-          Put its folder (with <code>manifest.json</code> and <code>index.js</code>) here, then restart Mindroot:
+          <div className="mb-1 flex items-center gap-1.5 font-medium text-ink"><FolderOpen size={14} /> {t('Install a plugin')}</div>
+          {t('Put its folder (with manifest.json and index.js) here, then restart Mindroot:')}
           <code className="mt-1 block break-all text-ink">{path || '…'}</code>
-          Installed plugins start switched off. They run with full access to the app, so only enable code you trust.
+          {t('Installed plugins start switched off. They run with full access to the app, so only enable code you trust.')}
         </div>
       )}
     </div>
@@ -241,27 +252,27 @@ function PluginRow({ p }: { p: PluginRecord }) {
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[13.5px] font-semibold">{p.manifest.name}</span>
           <span className="text-[11.5px] text-muted">v{p.manifest.version}</span>
-          {p.builtin ? <Tag>built-in</Tag> : <Tag>installed</Tag>}
-          {hasNative && <Tag title="Can call the app's native commands (files, Git)">native access</Tag>}
+          {p.builtin ? <Tag>{t('built-in')}</Tag> : <Tag>{t('installed')}</Tag>}
+          {hasNative && <Tag title={t('Can call the app native commands (files, Git)')}>{t('native access')}</Tag>}
         </div>
         {p.manifest.description && <p className="mt-0.5 text-[12.5px] leading-snug text-muted">{p.manifest.description}</p>}
-        {p.state === 'error' && <p className="mt-1 text-[12.5px] text-danger" role="alert">Could not start: {p.error}</p>}
+        {p.state === 'error' && <p className="mt-1 text-[12.5px] text-danger" role="alert">{t('Could not start: {error}', { error: p.error ?? '' })}</p>}
         {!p.builtin && isTauri && (
           <button className="mt-1.5 text-[12px] text-muted hover:text-ink" onClick={async () => {
-            if (!(await askConfirm({ title: `Remove ${p.manifest.name}?`, body: 'Its folder is deleted. Restart Mindroot to finish.', confirmLabel: 'Remove', danger: true }))) return
+            if (!(await askConfirm({ title: t('Remove {name}?', { name: p.manifest.name }), body: t('Its folder is deleted. Restart Mindroot to finish.'), confirmLabel: t('Remove'), danger: true }))) return
             try {
               const { invoke } = await import('@tauri-apps/api/core')
               await invoke('plugin_uninstall', { id: p.manifest.id })
               await forgetPluginEnabled(p.manifest.id) // a plugin installed again later starts switched off
-              toast(`${p.manifest.name} removed. Restart Mindroot to finish.`, 'success')
+              toast(t('{name} removed. Restart Mindroot to finish.', { name: p.manifest.name }), 'success')
             } catch (e) {
-              toast(`Could not remove it: ${e instanceof Error ? e.message : e}`, 'error')
+              toast(t('Could not remove it: {error}', { error: e instanceof Error ? e.message : String(e) }), 'error')
             }
-          }}>Remove</button>
+          }}>{t('Remove')}</button>
         )}
       </div>
-      <label className="relative mt-0.5 inline-flex shrink-0 cursor-pointer items-center" title={on ? 'Turn off' : 'Turn on'}>
-        <input type="checkbox" role="switch" className="peer sr-only" checked={on} disabled={p.state === 'error' && !p.builtin} onChange={(e) => void setPluginEnabled(p.manifest.id, e.target.checked)} aria-label={`${p.manifest.name} enabled`} />
+      <label className="relative mt-0.5 inline-flex shrink-0 cursor-pointer items-center" title={on ? t('Turn off') : t('Turn on')}>
+        <input type="checkbox" role="switch" className="peer sr-only" checked={on} disabled={p.state === 'error' && !p.builtin} onChange={(e) => void setPluginEnabled(p.manifest.id, e.target.checked)} aria-label={t('{name} enabled', { name: p.manifest.name })} />
         <span className="h-5 w-9 rounded-full bg-[var(--line-strong)] transition-colors peer-checked:bg-[var(--accent)] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-[var(--accent)]" />
         <span className="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform peer-checked:translate-x-4" />
       </label>

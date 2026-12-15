@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { computeLayout } from '../core/layout'
 import { parseDocText, serializeDoc } from '../core/format'
 import { sanitizeDoc } from '../core/outline'
@@ -106,7 +107,7 @@ export const idbAssets: AssetIO = {
   save: async (name, bytes) => void (await idbTx('assets', 'readwrite', (s) => s.put(bytes, name))),
   load: async (name) => {
     const v = await idbTx<Uint8Array | undefined>('assets', 'readonly', (s) => s.get(name))
-    if (!v) throw new Error('missing asset')
+    if (!v) throw new Error(t('missing asset'))
     return v
   },
 }

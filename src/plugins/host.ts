@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { create } from 'zustand'
+import { t } from '../i18n'
 import { mergeDocs } from '../sync/merge'
 import { isTauri } from '../io/env'
 import { store } from '../io/storage'
@@ -75,9 +76,9 @@ function checkUrl(raw: string): URL {
   try {
     u = new URL(raw)
   } catch {
-    throw new Error('Invalid URL')
+    throw new Error(t('Invalid URL'))
   }
-  if (u.protocol !== 'https:' && !(u.protocol === 'http:' && isLocalHost(u))) throw new Error('Only https:// addresses are allowed (http only for localhost)')
+  if (u.protocol !== 'https:' && !(u.protocol === 'http:' && isLocalHost(u))) throw new Error(t('Only https:// addresses are allowed (http only for localhost)'))
   return u
 }
 
