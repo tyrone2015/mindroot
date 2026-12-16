@@ -13,7 +13,8 @@ Two GitHub Actions workflows live in `.github/workflows/`:
 
 - Every third-party action is pinned to a full commit SHA (the version is in the comment next to it), so a moved tag cannot change what runs with your token or signing secrets.
 - Dependabot (`.github/dependabot.yml`) opens a pull request weekly when a pinned action has a new release. CI runs on it before you merge.
-- Jobs get only the permissions they need: CI and the version check are read-only; only the build job can write to the release. Signing secrets are passed only to the one step that uses them, and checkouts do not keep the token.
+- Jobs get only the permissions they need: CI and the version check are read-only; only the release and build jobs can write to the release. Signing secrets are passed only to the one step that uses them, and checkouts do not keep the token.
+- The `release` job creates the release (title and notes from `CHANGELOG.md`) before any build starts. The four builds run in parallel and would otherwise each try to create it: the first wins and the others fail with `already_exists` before uploading their installers. The build jobs only upload assets and update the shared update manifest.
 - When you add a new action, pin it the same way: `gh api repos/OWNER/REPO/git/ref/tags/TAG` gives the SHA (for an annotated tag, follow it with `git/tags/<sha>`).
 
 ## Make a release
@@ -69,6 +70,8 @@ This needs a paid Apple Developer account. Windows signing needs a code-signing 
 - **"Git call contract is up to date" fails:** the sync engine now makes a git call it did not make before. Run `pnpm test`, check that `src-tauri/tests/fixtures/git-calls.json` changed as you expect, make sure the Rust allow-list in `src-tauri/src/git.rs` accepts the new call, and commit the file.
 - **Lockfile errors:** run `pnpm install` locally and commit `pnpm-lock.yaml`.
 - **A package install step fails or stops at its time limit** ("Install Linux libraries for Tauri", "Install the browser for the tests"): the system package mirror of the runner did not answer. The steps retry and each job has a time limit. Run the job again: `gh run rerun <id> --failed`.
+- **`Validation Failed: {"resource":"Release","code":"already_exists","field":"tag_name"}`** in one of the build jobs: it tried to create a release that another build job had just created, and stopped before uploading its installers. The `release` job now creates the release first, so this only happens on older tags; re-run the failed job, it finds the release and uploads to it.
+- **The release body and the update notes are empty** after a Windows build: the "Read release notes from CHANGELOG.md" step wrote a bash heredoc, which PowerShell does not understand. The step now sets `shell: bash`. Repair an affected release by re-running one of the Linux or macOS jobs, or with `gh release edit vX.Y.Z --notes-file notes.md`.
 
 ## Automatic updates (signed)
 

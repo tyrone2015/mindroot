@@ -40,11 +40,45 @@ jobs:
       - name: Changelog has an entry for this tag
         run: node scripts/changelog.mjs "$TAG" > /dev/null
 
+  # The build jobs run in parallel and each one used to create the release itself: the first won
+  # and the rest failed with "Validation Failed: already_exists" before uploading anything (v0.3.4,
+  # Windows). Create it here once, before any build starts, so the builds only upload to it.
+  release:
+    name: Prepare the release
+    needs: verify
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write # create the release the build jobs upload to
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Create the release with the notes from CHANGELOG.md
+        run: |
+          {
+            node scripts/changelog.mjs "$TAG"
+            echo
+            echo 'Installers for macOS (Apple Silicon and Intel), Windows and Linux.'
+            echo
+            echo 'These builds are not code-signed unless signing secrets were set. See "Installing an unsigned build" in docs/releasing.md.'
+          } > "$RUNNER_TEMP/notes.md"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "$TAG" --title "Mindroot $TAG" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
+          fi
+
   build:
     name: Build ${{ matrix.name }}
-    needs: verify
+    needs: [verify, release]
     permissions:
-      contents: write # create the draft release and upload the installers
+      contents: write # upload the installers to the release
     strategy:
       fail-fast: false
       matrix:
@@ -101,6 +135,7 @@ jobs:
 
       - name: Read release notes from CHANGELOG.md
         id: notes
+        shell: bash # the Windows runner would otherwise use PowerShell and write an empty body
         run: |
           {
             echo 'body<<__CHANGELOG_END__'
