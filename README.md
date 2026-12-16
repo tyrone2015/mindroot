@@ -12,7 +12,7 @@ Local-first. Your maps are plain files on your disk. Sync them with your own Git
 [![License: MIT](https://img.shields.io/badge/license-MIT-14b8a6.svg)](LICENSE)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-14b8a6.svg)](CONTRIBUTING.md)
 
-[Website](https://mindroot.app) · [Try it in the browser](https://mindroot.app/app/) · [Download](#download) · [Features](#features) · [Build from source](#build-from-source) · [Write a plugin](docs/plugins.md) · [Contribute](CONTRIBUTING.md)
+[Website](https://mindroot.app) · [Try it in the browser](https://mindroot.app/app/) · [Download](#download) · [Features](#features) · [Build from source](#build-from-source) · [Changelog](CHANGELOG.md) · [Write a plugin](docs/plugins.md) · [Contribute](CONTRIBUTING.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/map-dark.png" />
@@ -33,7 +33,7 @@ Built with Tauri 2 (Rust), React 19, TypeScript, Vite, Tailwind 4 and Zustand. T
 
 ## What this fork adds (compared with upstream)
 
-This repository is a fork of [falhad/mindroot](https://github.com/falhad/mindroot) at `eaed20a`. All upstream features remain; on top of them this fork adds:
+This repository is a fork of [falhad/mindroot](https://github.com/falhad/mindroot) at `eaed20a`. All upstream features remain; on top of them this fork adds (see [CHANGELOG.md](CHANGELOG.md) for release-by-release notes):
 
 | Addition | What it does |
 |---|---|
@@ -43,7 +43,7 @@ This repository is a fork of [falhad/mindroot](https://github.com/falhad/mindroo
 | **Task status labels** | Tracked tasks show **Not started / In progress / Done** based on progress. The label is off by default and can be enabled in Settings → Task labels → **Show task status labels**. Ticking Done sets 100 % and setting 100 % ticks Done. |
 | **XMind progress interop** | XMind task markers (`task-quarter`, `task-half`, `task-3quar`, `task-done`) import as progress rings, and progress rings export as XMind task markers. The new XMind export round-trips notes, links and labels. [docs/features.md](docs/features.md) |
 | **Security hardening** | The desktop and web CSP no longer allow remote images; Markdown notes drop remote image/CSS/form/SVG embedding; node image sources are restricted to validated inline images; deep outlines and sync merges are depth-bounded and reject prototype-polluting keys; relay rooms have a byte cap; regression tests cover these paths. [tests/security.test.ts](tests/security.test.ts) |
-| **Fork release pipeline** | The release workflow publishes installers directly instead of leaving a draft, points updater checks at this fork's releases, and documents how to enable Actions on a fork. Updater artifacts stay off for unsigned builds. [docs/releasing.md](docs/releasing.md) |
+| **Fork release pipeline and signed updates** | The release workflow publishes installers directly and builds signed Tauri updater artifacts plus `latest.json`, so installed apps check this fork's GitHub Releases and install updates after signature verification. Release notes are read from `CHANGELOG.md` and shown in the app. [docs/releasing.md](docs/releasing.md) |
 
 ![AI edit chat: ask for a launch plan, then undo and regenerate an answer](docs/screenshots/ai-edit-demo.gif)
 

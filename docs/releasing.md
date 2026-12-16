@@ -18,24 +18,28 @@ Two GitHub Actions workflows live in `.github/workflows/`:
 
 ## Make a release
 
+1. Add a section for the version to `CHANGELOG.md` (`## [0.3.3] - YYYY-MM-DD`). The release workflow reads it as the release body and the in-app update notes, and stops if the section is missing.
+2. Bump the version and push the tag:
+
 ```bash
-node scripts/version.mjs set 0.2.0                       # writes the version into the 3 files
+node scripts/version.mjs set 0.3.3                       # writes the version into the 3 files
 cargo check --manifest-path src-tauri/Cargo.toml          # refreshes Cargo.lock
-git commit -am "Release 0.2.0"
-git tag v0.2.0
-git push origin main v0.2.0
+git commit -am "Release 0.3.3"
+git tag v0.3.3
+git push origin main v0.3.3
 ```
 
-1. The workflow first checks that the tag equals the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`. If not, it stops and tells you which file is wrong (`node scripts/version.mjs` shows all three).
-2. Four builds run in parallel (about 10 to 15 minutes in total).
-3. Open the repository's **Releases** page. The published release has these files:
-   - macOS: `Mindroot_<version>_aarch64.dmg` and `Mindroot_<version>_x64.dmg`
+3. The workflow first checks that the tag equals the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, and that `CHANGELOG.md` has this version. If not, it stops and tells you which file is wrong (`node scripts/version.mjs` shows all three; `node scripts/changelog.mjs v0.3.3` shows the notes it found).
+4. Four builds run in parallel (about 10 to 15 minutes in total).
+5. Open the repository's **Releases** page. The published release has these files:
+   - macOS: `Mindroot_<version>_aarch64.dmg`, `Mindroot_<version>_x64.dmg` and the updater bundles
    - Windows: `Mindroot_<version>_x64-setup.exe` and a `.msi`
    - Linux: `.deb`, `.rpm` and `.AppImage`
+   - updater metadata: `latest.json` and the `.sig` files
 
 To rebuild an existing tag, open **Actions → Release → Run workflow** and enter the tag.
 
-The repository can stay private. Installers are then visible only to people with access to the repository. Making the repository public later changes nothing in the workflows.
+The repository can stay private for manual downloads. Installers are then visible only to people with access to the repository. The in-app updater needs public files, though; see the section below.
 
 ## Installing an unsigned build
 
@@ -68,23 +72,29 @@ This needs a paid Apple Developer account. Windows signing needs a code-signing 
 
 ## Automatic updates (signed)
 
-Installed apps check for new versions and install them after a signature check. The release workflow builds the update files; the app trusts only files signed with your private key. In this repository `bundle.createUpdaterArtifacts` is off so unsigned releases build without a signing key; turn it on together with the secrets below when you set up signing.
+Installed apps check for new versions and install them after a signature check. The release workflow builds the update files and passes the signing key to every platform; the app trusts only files signed with the private key. `bundle.createUpdaterArtifacts` is on in `src-tauri/tauri.conf.json`.
 
 How it works:
 
 1. `src-tauri/tauri.conf.json` holds the **public** key (`plugins.updater.pubkey`) and the address of `latest.json` (`plugins.updater.endpoints`): `https://github.com/<owner>/<repo>/releases/latest/download/latest.json`.
-2. The release workflow signs each installer with the **private** key (`TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) and attaches `latest.json` to the release.
-3. When you **publish** the draft release, `releases/latest/download/latest.json` starts to point at it. Old apps see the new version.
+2. The release workflow signs each update bundle with the **private** key (`TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) and attaches the `.sig` files and `latest.json` to the release. The `notes` field of `latest.json` is the matching section of `CHANGELOG.md`.
+3. Releases publish directly, so `releases/latest/download/latest.json` points at the new version as soon as the release finishes. Installed apps see the new version and its notes under **Settings → Updates**.
 
-One-time setup (the key pair is already made for you; see below if you want your own):
+In this fork the key pair is generated and the two repository secrets are set. Keep the private key file and its password backed up: if either is lost, installed apps cannot be updated and you must ship a new build with a new public key by hand.
+
+One-time setup (if you make a new fork or rotate the key):
 
 | Step | What to do |
 |---|---|
 | Private key | Add the content of the private key file as the repository secret `TAURI_SIGNING_PRIVATE_KEY` |
 | Password | Add its password as the repository secret `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` |
-| Backup | Keep the key file and password in a safe place. If you lose them, installed apps cannot be updated and you must ship a new build with a new public key by hand |
+| Backup | Keep the key file and password in a safe place |
 
-To make your own key pair: `pnpm tauri signer generate -w ~/.tauri/mindroot-updater.key`, then put the new **public** key (the `.key.pub` file) into `plugins.updater.pubkey` in `tauri.conf.json`. Do this before the first public release: a changed key cannot update apps that already have the old one.
+To make your own key pair: `pnpm tauri signer generate -w ~/.tauri/mindroot-updater.key`, then put the new **public** key (the `.key.pub` file) into `plugins.updater.pubkey` in `tauri.conf.json`. Do this before the first signed release: a changed key cannot update apps that already have the old one. Apps built with an older key must install the new build manually once.
+
+### Changelog and in-app release notes
+
+`CHANGELOG.md` is the update list for this repository. Add a section for the new version before pushing the tag. `node scripts/changelog.mjs <tag>` extracts it; the release workflow fails when the section is missing, puts it in the GitHub release body, and `latest.json` carries the same text as `notes`. The desktop app shows those notes in **Settings → Updates** when a version is available.
 
 ### The repository must be public (or the files hosted elsewhere)
 

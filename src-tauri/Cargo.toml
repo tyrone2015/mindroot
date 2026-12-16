@@ -1,6 +1,6 @@
 [package]
 name = "mindroot"
-version = "0.3.2"
+version = "0.3.3"
 description = "Mindroot — a fast, beautiful mind-mapping app"
 edition = "2021"
 license = "MIT"

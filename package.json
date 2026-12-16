@@ -1,7 +1,7 @@
 {
   "name": "mindroot",
   "private": true,
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "A fast, keyboard-first, local-first mind-mapping app for the desktop, with Git sync, plugins and live collaboration.",
   "author": "Farhad (https://github.com/falhad)",
   "homepage": "https://mindroot.app",

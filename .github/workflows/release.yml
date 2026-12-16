@@ -37,6 +37,9 @@ jobs:
       - name: Tag matches package.json, tauri.conf.json and Cargo.toml
         run: node scripts/version.mjs check "$TAG"
 
+      - name: Changelog has an entry for this tag
+        run: node scripts/changelog.mjs "$TAG" > /dev/null
+
   build:
     name: Build ${{ matrix.name }}
     needs: verify
@@ -96,6 +99,19 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      - name: Read release notes from CHANGELOG.md
+        id: notes
+        run: |
+          {
+            echo 'body<<__CHANGELOG_END__'
+            node scripts/changelog.mjs "$TAG"
+            echo
+            echo 'Installers for macOS (Apple Silicon and Intel), Windows and Linux.'
+            echo
+            echo 'These builds are not code-signed unless signing secrets were set. See "Installing an unsigned build" in docs/releasing.md.'
+            echo '__CHANGELOG_END__'
+          } >> "$GITHUB_OUTPUT"
+
       # An Apple variable that is set but EMPTY makes Tauri try to import a certificate and fail. So the
       # Apple variables are given only when the secret exists; otherwise the build is made unsigned.
       - name: Is macOS signing configured?
@@ -127,26 +143,25 @@ jobs:
           args: ${{ matrix.args }}
           tagName: ${{ env.TAG }}
           releaseName: Mindroot ${{ env.TAG }}
-          releaseBody: |
-            Installers for macOS (Apple Silicon and Intel), Windows and Linux.
-
-            These builds are not code-signed unless signing secrets were set. See "Installing an unsigned build" in docs/releasing.md.
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
+          uploadUpdaterJson: true
 
       - name: Build and release (unsigned installers)
         if: steps.apple.outputs.signed != 'true'
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # action-v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Signs the update files (latest.json and the .sig files) so installed apps accept them. See docs/releasing.md.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tauriScript: pnpm tauri
           args: ${{ matrix.args }}
           tagName: ${{ env.TAG }}
           releaseName: Mindroot ${{ env.TAG }}
-          releaseBody: |
-            Installers for macOS (Apple Silicon and Intel), Windows and Linux.
-
-            These builds are not code-signed unless signing secrets were set. See "Installing an unsigned build" in docs/releasing.md.
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
+          uploadUpdaterJson: true
