@@ -17,8 +17,13 @@ import { usePresence } from '../state/presence'
 import { usePresent } from '../state/present'
 import { GroupBoxes, SummaryBraces } from './GroupView'
 import { NodeView } from './NodeView'
+import { NoteTip } from './NoteTip'
 import { useTweenedBoxes } from './useTween'
 import { t } from '../i18n'
+
+/** How long the pointer rests on a node before its notes show, and how long the card waits. */
+const NOTE_TIP_SHOW_MS = 280
+const NOTE_TIP_HIDE_MS = 160
 
 type Drop = { kind: 'into'; id: string } | { kind: 'before' | 'after'; id: string }
 
@@ -119,10 +124,15 @@ export function Canvas({ doc, layout, onContext }: Props) {
   const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null)
   const [panning, setPanning] = useState(false)
   const [editingRel, setEditingRel] = useState<string | null>(null)
+  const [hoverId, setHoverId] = useState<string | null>(null)
   const gesture = useRef<Gesture | null>(null)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const selRef = useRef(selection)
   selRef.current = selection
+  // The node the note card belongs to: waiting for its delay, or already shown.
+  const tipFor = useRef<string | null>(null)
+  const showTimer = useRef<number | null>(null)
+  const hideTimer = useRef<number | null>(null)
 
   const vctx = useMemo(() => makeVisualContext(doc, layout, dark), [doc, layout, dark])
   const visuals = useMemo(() => {
@@ -141,13 +151,99 @@ export function Canvas({ doc, layout, onContext }: Props) {
     return () => ro.disconnect()
   }, [])
 
+  // ---- the hover card that shows a node's notes ----
+  const clearNoteTimers = useCallback(() => {
+    if (showTimer.current !== null) {
+      clearTimeout(showTimer.current)
+      showTimer.current = null
+    }
+    if (hideTimer.current !== null) {
+      clearTimeout(hideTimer.current)
+      hideTimer.current = null
+    }
+  }, [])
+
+  /** Hide the card now and drop the pending timers (press, drag, zoom, edit, unmount). */
+  const hideNoteTip = useCallback(() => {
+    clearNoteTimers()
+    tipFor.current = null
+    setHoverId(null)
+  }, [clearNoteTimers])
+
+  /** The pointer is gone: wait a moment, so it can travel from the node onto the card. */
+  const hideNoteTipSoon = useCallback(() => {
+    if (showTimer.current !== null) {
+      clearTimeout(showTimer.current)
+      showTimer.current = null
+    }
+    if (hideTimer.current !== null) return
+    hideTimer.current = window.setTimeout(() => {
+      hideTimer.current = null
+      tipFor.current = null
+      setHoverId(null)
+    }, NOTE_TIP_HIDE_MS)
+  }, [])
+
+  /** The pointer is on the card, or back on its node: the card stays. */
+  const keepNoteTip = useCallback(() => {
+    if (hideTimer.current !== null) {
+      clearTimeout(hideTimer.current)
+      hideTimer.current = null
+    }
+  }, [])
+
+  useEffect(() => () => clearNoteTimers(), [clearNoteTimers])
+
+  // Editing a node is not the moment for a card over the text.
+  useEffect(() => {
+    hideNoteTip()
+  }, [editingId, hideNoteTip])
+
+  const onPointerOver = (e: React.PointerEvent) => {
+    if (e.pointerType === 'touch') return
+    const target = e.target as HTMLElement
+    // The card is a child of the canvas: hovering it must never restart or end the countdown.
+    if (target.closest('.note-tip')) {
+      keepNoteTip()
+      return
+    }
+    const nodeEl = target.closest('[data-node-id]') as HTMLElement | null
+    const id = nodeEl?.dataset.nodeId ?? null
+    if (!id || !doc.nodes[id]?.notes?.trim()) return
+    keepNoteTip()
+    // Moving between the parts of the same node keeps the pending or shown card as it is.
+    if (tipFor.current === id) return
+    if (showTimer.current !== null) {
+      clearTimeout(showTimer.current)
+      showTimer.current = null
+    }
+    tipFor.current = id
+    showTimer.current = window.setTimeout(() => {
+      showTimer.current = null
+      setHoverId(tipFor.current)
+    }, NOTE_TIP_SHOW_MS)
+  }
+
+  const onPointerOut = (e: React.PointerEvent) => {
+    const nodeEl = (e.target as HTMLElement).closest('[data-node-id]') as HTMLElement | null
+    if (!nodeEl || tipFor.current !== nodeEl.dataset.nodeId) return
+    const rel = e.relatedTarget as Node | null
+    // Still inside the same node, or already on the card: nothing to hide.
+    if (rel && nodeEl.contains(rel)) return
+    if (rel instanceof Element && rel.closest('.note-tip')) return
+    hideNoteTipSoon()
+  }
+
   // ---- wheel / trackpad / Safari pinch ----
   useEffect(() => {
     const el = ref.current
     if (!el) return
     const onWheel = (e: WheelEvent) => {
       if (inTextField(e.target) && (e.target as HTMLElement).closest('.node-edit')) return
+      // Scrolling over the note card scrolls the card, not the map.
+      if ((e.target as HTMLElement).closest('.note-tip')) return
       e.preventDefault()
+      hideNoteTip()
       const r = el.getBoundingClientRect()
       const cx = e.clientX - r.left
       const cy = e.clientY - r.top
@@ -165,10 +261,12 @@ export function Canvas({ doc, layout, onContext }: Props) {
     let startK = 1
     const gs = (e: Event) => {
       e.preventDefault()
+      hideNoteTip()
       startK = useView.getState().k
     }
     const gc = (e: Event) => {
       e.preventDefault()
+      hideNoteTip()
       const ge = e as Event & { scale: number; clientX: number; clientY: number }
       const r = el.getBoundingClientRect()
       const target = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, startK * ge.scale))
@@ -181,7 +279,7 @@ export function Canvas({ doc, layout, onContext }: Props) {
       el.removeEventListener('gesturestart', gs)
       el.removeEventListener('gesturechange', gc)
     }
-  }, [])
+  }, [hideNoteTip])
 
   const local = (e: { clientX: number; clientY: number }) => {
     const r = ref.current!.getBoundingClientRect()
@@ -192,6 +290,7 @@ export function Canvas({ doc, layout, onContext }: Props) {
     const el = ref.current!
     const p = local(e)
     pointers.current.set(e.pointerId, p)
+    hideNoteTip() // a press is a new gesture, never a continuation of a hover
     if (!(e.target as HTMLElement).closest('.node-edit')) el.focus({ preventScroll: true })
 
     if (pointers.current.size === 2) {
@@ -264,6 +363,7 @@ export function Canvas({ doc, layout, onContext }: Props) {
       const skip = new Set<string>()
       for (const id of ids) for (const s of subtreeIds(doc, id)) skip.add(s)
       gesture.current = { kind: 'drag', sx: g.sx, sy: g.sy }
+      hideNoteTip()
       setDrag({ ids, skip, dx: 0, dy: 0, drop: null })
       return
     }
@@ -387,6 +487,19 @@ export function Canvas({ doc, layout, onContext }: Props) {
   )
 
   const matches = useMemo(() => new Set(search.hits.map((h) => h.id)), [search.hits])
+  // The node whose notes the hover card shows. Derived on every render from the map itself, so a
+  // node that loses its notes (or is deleted, dragged or edited) drops the card at once.
+  const tipNode = useMemo(() => {
+    if (!hoverId || drag || hoverId === editingId) return null
+    const n = doc.nodes[hoverId]
+    return n?.notes?.trim() ? n : null
+  }, [hoverId, drag, editingId, doc])
+  // Its box on screen: the card lives outside `.world`, so it is never scaled by the zoom.
+  const tipAnchor = useMemo(() => {
+    if (!tipNode) return null
+    const b = renderBox(tipNode.id)
+    return { x: b.x * view.k + view.x, y: b.y * view.k + view.y, w: b.w * view.k, h: b.h * view.k }
+  }, [tipNode, renderBox, view])
   const searching = search.query.trim() !== ''
   const selSet = useMemo(() => new Set(selection), [selection])
   const presentActive = usePresent((s) => s.active)
@@ -439,6 +552,8 @@ export function Canvas({ doc, layout, onContext }: Props) {
       aria-label={t('Mind map')}
       aria-multiselectable="true"
       onPointerDown={onPointerDown}
+      onPointerOver={onPointerOver}
+      onPointerOut={onPointerOut}
       onPointerMove={onPointerMove}
       onPointerUp={(e) => finish(e)}
       onPointerCancel={(e) => finish(e, true)}
@@ -539,6 +654,16 @@ export function Canvas({ doc, layout, onContext }: Props) {
           )
         })()}
       </div>
+      {tipNode && tipAnchor && (
+        <NoteTip
+          key={tipNode.id}
+          node={tipNode}
+          anchor={tipAnchor}
+          canvas={{ w: view.w, h: view.h }}
+          onPointerEnter={keepNoteTip}
+          onPointerLeave={hideNoteTipSoon}
+        />
+      )}
       {marquee && (
         <div
           className="marquee"

@@ -4,11 +4,12 @@ import { THEMES, resolveTheme } from '../core/themes'
 import * as T from '../core/tree'
 import { normalizeTag, setNodeTags } from '../core/tags'
 import type { MindNode, Relation, ShapeKind } from '../core/types'
+import { summariesWithoutSide } from '../core/layout'
 import { openExternal, pickFile, readImage } from '../io/files'
 import { useRegistry } from '../plugins/host'
-import { commit, floatSelection, groupSelection, primary, setConnectFrom, summarizeSelection, useDoc } from '../state/doc'
+import { commit, floatSelection, groupSelection, primary, setConnectFrom, summaryRefusal, summarizeSelection, useDoc } from '../state/doc'
 import { toast, useUi } from '../state/ui'
-import { BGS, EDGES, LAYOUTS, setBg, setDirection, setEdge, setFont, setLayout, setMapTheme } from './commands'
+import { BGS, EDGES, LAYOUTS, setBg, setDirection, setEdge, setFont, setLayout, setMapTheme, summaryRefusedToast } from './commands'
 import { FONT_CHOICES } from '../core/measure'
 import type { FontId } from '../core/types'
 import { AttachmentList } from './AttachmentList'
@@ -241,7 +242,7 @@ function NodePanel({ node }: { node: MindNode }) {
       <Section title={t('Arrange')}>
         <div className="flex flex-wrap gap-1.5">
           <button className="btn bordered" onClick={() => groupSelection() || toast(t('Select nodes that share the same parent to group them'))}>{t('Group')}</button>
-          <button className="btn bordered" onClick={() => summarizeSelection() || toast(t('Select two or more neighbouring siblings for a bracket'))}>{t('Bracket')}</button>
+          <button className="btn bordered" onClick={() => { const refusal = summaryRefusal(); refusal ? summaryRefusedToast(refusal) : summarizeSelection() }}>{t('Bracket')}</button>
           <button className="btn bordered" disabled={node.id === doc.root || !node.parentId} onClick={() => floatSelection()}>{t('Float')}</button>
         </div>
         <label className="mt-2.5 flex cursor-pointer items-center gap-2 text-[13px]">
@@ -399,7 +400,10 @@ const layoutGlyph: Record<string, string> = {
 
 function MapPanel() {
   const doc = useDoc((s) => s.doc)!
+  const layout = useDoc((s) => s.layout)
   const dark = useUi((s) => s.dark)
+  // a bracket hangs on one side of the ideas it covers: say so while this layout gives it none
+  const stuck = layout ? summariesWithoutSide(doc, layout).length : 0
   return (
     <>
       <Section title={t('Layout')}>
@@ -412,6 +416,9 @@ function MapPanel() {
             </button>
           ))}
         </div>
+        {stuck > 0 && (
+          <p className="mt-2 text-[12px] leading-relaxed text-muted">{t('A summary bracket hangs on one side of the ideas it covers. This layout gives it no single side, so it wraps the middle of the map; the Right tree layout shows it properly.')}</p>
+        )}
       </Section>
       <Section title={t('Lines')}>
         <div className="seg w-full">

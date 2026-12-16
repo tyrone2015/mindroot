@@ -158,3 +158,57 @@ test('AI shows what it is doing: a chip in the header for the open map, a status
   release()
   await expect(node(page, 'Tokyo')).toBeVisible()
 })
+
+test('AI: a summary node is refused where the layout leaves the bracket no side, and told so; on one side it is made', async ({ page }) => {
+  const bodies: string[] = []
+  await page.route('https://openrouter.ai/**', async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+    bodies.push(route.request().postData() ?? '')
+    await route.fulfill({
+      status: 200,
+      headers: { ...CORS, 'content-type': 'application/json' },
+      body: JSON.stringify({ choices: [{ message: { content: '{"text":"**Launch and budget**."}' } }] }),
+    })
+  })
+  await page.addInitScript(() => sessionStorage.setItem('mr.secret.mindroot.ai.apikey', 'sk-test-key'))
+  await newMap(page, '# Project\n- Launch\n- Budget\n- Later')
+
+  // the two-sided mind map puts the two ideas on different sides: the command says why, and sends nothing
+  await node(page, 'Launch').click()
+  await node(page, 'Budget').click({ modifiers: ['Shift'] })
+  await page.keyboard.press('Control+k')
+  await page.getByPlaceholder(/command/i).fill('summary node')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText(/stand on both sides, so no bracket can cover these/)).toBeVisible()
+  expect(bodies).toHaveLength(0)
+  await expect(page.locator('[data-summary]')).toHaveCount(0)
+
+  // a tree layout keeps them on one side, and then the bracket is made with the model's label
+  await page.keyboard.press('Control+k')
+  await page.getByPlaceholder(/command/i).fill('Layout: Right tree')
+  await page.keyboard.press('Enter')
+  await node(page, 'Launch').click()
+  await node(page, 'Budget').click({ modifiers: ['Shift'] })
+  await page.keyboard.press('Control+k')
+  await page.getByPlaceholder(/command/i).fill('summary node')
+  await page.keyboard.press('Enter')
+  const bracket = page.locator('[data-summary]')
+  await expect(bracket).toHaveCount(1)
+  await expect(bracket).toHaveText('Launch and budget') // the marks and the full stop are dropped
+  await expect(node(page, 'Later')).toBeVisible()
+  expect(bodies).toHaveLength(1)
+  await shoot(page, 'ai-summary-node')
+
+  // going back to the two-sided mind map makes the bracket wrap the middle: the app says so
+  await page.keyboard.press('Control+k')
+  await page.getByPlaceholder(/command/i).fill('Layout: Mind map')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText(/so it wraps the middle of the map/)).toBeVisible()
+  // the Map tab keeps saying so for as long as the layout stays that way
+  await page.locator('aside[aria-label="Inspector"]').getByRole('button', { name: 'Map', exact: true }).click()
+  await expect(page.getByText(/This layout gives it no single side/)).toBeVisible()
+
+  await page.keyboard.press('Control+z') // the layout change
+  await page.keyboard.press('Control+z') // the summary node
+  await expect(page.locator('[data-summary]')).toHaveCount(0)
+})

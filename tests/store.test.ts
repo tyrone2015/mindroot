@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { parseOutline, docFromOutline } from '../src/core/outline'
 import {
   addChild, addSibling, commit, deleteSelection, endEdit, openDoc, primary, redo, select, undo, useDoc, startEdit, dropNodes, toggleCollapse,
+  summaryRefusal, summarizeSelection,
 } from '../src/state/doc'
 import { setText } from '../src/core/tree'
 
@@ -84,5 +85,37 @@ describe('doc store', () => {
     expect(useDoc.getState().layout!.boxes[byText('B1')]).toBeUndefined()
     toggleCollapse()
     expect(useDoc.getState().layout!.boxes[byText('B1')]).toBeDefined()
+  })
+})
+
+describe('summary brackets and the layout they hang on', () => {
+  it('the two-sided mind map puts A on the right and B on the left, so their bracket is refused', () => {
+    const before = useDoc.getState().past.length
+    select([byText('A'), byText('B')])
+    expect(summaryRefusal()).toEqual({ reason: 'layout', problem: 'sides' })
+    expect(summarizeSelection('AB')).toBe(false)
+    expect(useDoc.getState().doc!.summaries).toBeUndefined()
+    expect(useDoc.getState().past.length).toBe(before) // nothing to undo: no history step was made
+  })
+
+  it('a tree layout keeps siblings on one side, and then the bracket is made', () => {
+    commit((d) => void (d.layout = 'right'))
+    select([byText('A'), byText('B')])
+    expect(summaryRefusal()).toBeNull()
+    expect(summarizeSelection('AB')).toBe(true)
+    expect(useDoc.getState().doc!.summaries).toHaveLength(1)
+  })
+
+  it('the radial layout has no side at all, so even one idea is refused', () => {
+    commit((d) => void (d.layout = 'radial'))
+    select([byText('A')])
+    expect(summaryRefusal()).toEqual({ reason: 'layout', problem: 'radial' })
+    expect(summarizeSelection()).toBe(false)
+  })
+
+  it('a selection that is not neighbouring siblings stays a selection problem', () => {
+    commit((d) => void (d.layout = 'right'))
+    select([byText('A'), byText('B1')])
+    expect(summaryRefusal()).toEqual({ reason: 'selection' })
   })
 })

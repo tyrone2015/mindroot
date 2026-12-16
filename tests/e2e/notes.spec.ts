@@ -62,3 +62,31 @@ test('attach a file: it is listed, opens as a download, and survives a reload', 
   await page.getByRole('button', { name: 'Remove plan.txt' }).click()
   await expect(page.locator('[data-attachment]')).toHaveCount(0)
 })
+
+test('hovering a node with notes shows them in a card, and nodes without notes show nothing', async ({ page }) => {
+  await newMap(page, '# Root\n- A\n- B')
+  await node(page, 'A').click()
+  await openPanel(page)
+  await page.getByLabel('Markdown').check()
+  await page.getByPlaceholder(/Heading/).fill('## Hover me\n\n- **details** inside')
+  // close the panel so it does not sit over the nodes
+  await page.getByRole('button', { name: 'Toggle side panel' }).click()
+  await expect(page.getByTestId('note-tip')).toHaveCount(0)
+
+  // B has no notes: resting the pointer on it shows nothing
+  await node(page, 'B').hover()
+  await page.waitForTimeout(600)
+  await expect(page.getByTestId('note-tip')).toHaveCount(0)
+
+  // A has Markdown notes: the card shows the rendered notes next to the node
+  await node(page, 'A').hover()
+  const tip = page.getByTestId('note-tip')
+  await expect(tip).toBeVisible()
+  await expect(tip.locator('h2')).toHaveText('Hover me')
+  await expect(tip.locator('strong')).toHaveText('details')
+  await shoot(page, 'note-tip')
+
+  // moving off the node takes the card away again
+  await node(page, 'B').hover()
+  await expect(tip).toHaveCount(0)
+})

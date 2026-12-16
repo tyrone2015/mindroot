@@ -93,7 +93,9 @@ function NodeViewImpl({ node, box, m, vis, side, selected, editing, dim, soft, s
         {m.badgeW > 0 && (
           <span style={{ width: m.badgeW, flex: 'none', display: 'flex', gap: 2, justifyContent: 'flex-end', alignItems: 'flex-start', height: m.lineH, paddingTop: (m.lineH - 14) / 2 }}>
             {node.notes?.trim() && (
-              <span data-badge="notes" title={t('Has notes')} style={badge}><NotebookText size={13} /></span>
+              // role + aria-label (no title): the notes themselves show in the hover card, a
+              // native tooltip on top of it would be a second, competing hint.
+              <span data-badge="notes" role="img" aria-label={t('Has notes')} style={badge}><NotebookText size={13} /></span>
             )}
             {node.link && (
               <span data-badge="link" title={node.link} style={badge}><Link2 size={13} /></span>

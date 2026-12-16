@@ -358,6 +358,14 @@ impl SaveTokens {
     }
 }
 
+/// What the front end gets for a path the user picked in the save dialog: the one-time write token
+/// and the file's name, so it can say "Saved to notes.json". The path itself stays in Rust.
+#[derive(serde::Serialize)]
+pub struct SaveGrant {
+    token: String,
+    name: String,
+}
+
 /// Ask the user where to save, and return a one-time token for that path (or None if cancelled).
 #[tauri::command]
 pub async fn pick_save_path<R: Runtime>(
@@ -366,25 +374,36 @@ pub async fn pick_save_path<R: Runtime>(
     label: String,
     extensions: Vec<String>,
     tokens: State<'_, SaveTokens>,
-) -> CmdResult<Option<String>> {
-    let mut builder = app.dialog().file().set_file_name(default_name);
+) -> CmdResult<Option<SaveGrant>> {
+    let mut builder = app.dialog().file().set_file_name(&default_name);
     let exts: Vec<&str> = extensions.iter().map(|s| s.as_str()).collect();
     if !exts.is_empty() {
         builder = builder.add_filter(label, &exts);
     }
     let Some(file) = builder.blocking_save_file() else { return Ok(None) };
     let Some(path) = file.as_path() else { return Err("The chosen location is not a local path".into()) };
-    Ok(Some(tokens.allow(path)))
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .filter(|n| !n.is_empty())
+        .unwrap_or(default_name);
+    Ok(Some(SaveGrant { token: tokens.allow(path), name }))
 }
 
 /// Writes raw bytes (PNG/PDF/...) to the path the user picked in the save dialog. The one-time
 /// token comes in the `token` header; a path can no longer be passed from the web view.
+///
+/// With a `renew` header the reply is a fresh token for the same path, so the front end can keep
+/// saving to a file the user chose (⌘S) without a dialog every time. The old token is spent either
+/// way, and only a path the user picked in the dialog can ever get a token.
 #[tauri::command]
-pub fn save_bytes(request: Request<'_>, tokens: State<'_, SaveTokens>) -> CmdResult<()> {
+pub fn save_bytes(request: Request<'_>, tokens: State<'_, SaveTokens>) -> CmdResult<Option<String>> {
     let InvokeBody::Raw(bytes) = request.body() else { return Err("expected a raw body".into()) };
     let token = request.headers().get("token").and_then(|v| v.to_str().ok()).ok_or("missing token header")?;
+    let renew = request.headers().get("renew").map(|v| v.as_bytes() == b"1").unwrap_or(false);
     let path = tokens.take(token).ok_or("This save token is not valid or was already used")?;
-    atomic_write(&path, bytes)
+    atomic_write(&path, bytes)?;
+    Ok(if renew { Some(tokens.allow(&path)) } else { None })
 }
 
 #[cfg(test)]

@@ -26,6 +26,37 @@ export interface SummaryBox {
   side: Direction
 }
 
+/** What stops a summary bracket from hanging over some ideas in a layout. */
+export type SummaryProblem = 'radial' | 'sides'
+
+/**
+ * Why a summary bracket cannot hang over these sibling ideas in this layout, or null when it can.
+ * A bracket hangs on one side of the ideas it covers, so the two layouts that give no single side
+ * are refused: a radial map has no sides at all, and the two-sided mind map splits the children
+ * of the centre between left and right, so the ideas a bracket covers can sit on both sides of
+ * the map. One rule for the command palette, the side panel and the AI assistant.
+ */
+export function summaryProblem(r: Pick<LayoutResult, 'attach'>, ids: string[]): SummaryProblem | null {
+  const side = r.attach[ids[0]]
+  if (!side) return null // nothing laid out to judge by (a hidden branch)
+  if (side === 'radial') return 'radial'
+  return ids.every((id) => r.attach[id] === side) ? null : 'sides'
+}
+
+/** The summaries of a map whose bracket has no single side to hang on in this layout. */
+export function summariesWithoutSide(doc: MapDoc, r: LayoutResult): string[] {
+  const out: string[] = []
+  for (const s of doc.summaries ?? []) {
+    const parent = doc.nodes[s.parentId]
+    if (!parent) continue
+    const from = parent.children.indexOf(s.from)
+    const to = parent.children.indexOf(s.to)
+    const covered = from < 0 || to < from ? [] : parent.children.slice(from, to + 1).filter((id) => r.boxes[id])
+    if (covered.length && summaryProblem(r, covered)) out.push(s.id)
+  }
+  return out
+}
+
 export interface LayoutOptions {
   /** Live text of the node being edited, so the box grows while typing. */
   draft?: { id: string; text: string }

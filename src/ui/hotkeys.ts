@@ -6,7 +6,7 @@ import {
   addChild, addSibling, deleteSelection, duplicateSelection, indent, outdent, primary, redo, reorder, select, selectAll,
   setConnectFrom, startEdit, toggleCollapse, undo, useDoc, activeFocus, exitFocus, toggleFocus,
 } from '../state/doc'
-import { flushSave } from '../state/persist'
+import { saveCopyAs, saveNow } from '../state/saveTarget'
 import { startPresentation, usePresent } from '../state/present'
 import { clearSearch, focusNode } from '../state/search'
 import { toast, ui, useUi } from '../state/ui'
@@ -42,7 +42,7 @@ export function useEditorHotkeys() {
           case 'e': e.preventDefault(); ui.setExport(true); return
           case 'i': e.preventDefault(); ui.toggleInspector(); return
           case 'o': if (e.shiftKey) { e.preventDefault(); ui.toggleOutline() } return
-          case 's': e.preventDefault(); void flushSave().then(() => toast(t('Saved'), 'success')); return
+          case 's': e.preventDefault(); if (e.shiftKey) void saveCopyAs(); else void saveNow(); return
           case '0': e.preventDefault(); fitCurrent(); return
           case '1': e.preventDefault(); resetZoom(); return
           case '=': case '+': e.preventDefault(); zoomBy(1.25); return

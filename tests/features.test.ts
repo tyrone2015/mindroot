@@ -111,7 +111,7 @@ describe('relations: labels, arrows, styles', async () => {
 
 describe('groups and summary brackets', async () => {
   const T = await import('../src/core/tree')
-  const { computeLayout } = await import('../src/core/layout')
+  const { computeLayout, summaryProblem, summariesWithoutSide } = await import('../src/core/layout')
   const { renderSvg } = await import('../src/core/svg')
   const inside = (outer: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>
     b.x >= outer.x - 0.5 && b.y >= outer.y - 0.5 && b.x + b.w <= outer.x + outer.w + 0.5 && b.y + b.h <= outer.y + outer.h + 0.5
@@ -195,6 +195,27 @@ describe('groups and summary brackets', async () => {
       if (layout === 'up') expect(sb.bracket.y + sb.bracket.h).toBeLessThanOrEqual(y0)
       expect(l.bounds.x + l.bounds.w).toBeGreaterThanOrEqual(sb.label.x + sb.label.w - 0.5) // bounds include the label
     }
+  })
+
+  it('a bracket is refused where the layout leaves it no single side to hang on', () => {
+    const d = sample() // the two-sided mind map: A hangs right, B and C hang left
+    const l = computeLayout(d)
+    expect(summaryProblem(l, [id(d, 'A'), id(d, 'B')])).toBe('sides') // one on each side
+    expect(summaryProblem(l, [id(d, 'B'), id(d, 'C')])).toBeNull() // both on the left
+    expect(summaryProblem(l, [id(d, 'A')])).toBeNull() // one idea always has a side
+    expect(summaryProblem(l, [id(d, 'A1'), id(d, 'A2')])).toBeNull() // deeper levels follow their branch
+    d.layout = 'right'
+    expect(summaryProblem(computeLayout(d), [id(d, 'A'), id(d, 'B')])).toBeNull()
+    d.layout = 'radial'
+    expect(summaryProblem(computeLayout(d), [id(d, 'A'), id(d, 'B')])).toBe('radial')
+    // and the summaries a layout cannot hang are listed for the notice after a layout change
+    d.layout = 'right'
+    const s = T.summarize(d, [id(d, 'A'), id(d, 'B')], 'AB')!
+    expect(summariesWithoutSide(d, computeLayout(d))).toEqual([])
+    d.layout = 'mindmap'
+    expect(summariesWithoutSide(d, computeLayout(d))).toEqual([s])
+    d.layout = 'radial'
+    expect(summariesWithoutSide(d, computeLayout(d))).toEqual([s])
   })
 
   it('svg export draws groups and brackets', () => {

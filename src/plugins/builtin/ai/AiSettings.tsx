@@ -58,7 +58,7 @@ export function AiSettings({ ctx }: { ctx: PluginContext }) {
   return (
     <div className="space-y-4">
       <p className="text-[13px] text-muted">
-        {t('Pick any service that speaks the OpenAI or the Anthropic format. When you run an AI command, only the selected idea, what is under it (up to 200 ideas) and the titles above it are sent. The AI edit chat sends the current map text and your messages (up to 180 ideas). Your key stays on this computer.')}
+        {t('Pick any service that speaks the OpenAI or the Anthropic format. When you run an AI command, only the selected idea or ideas, what is under them (up to 200 ideas), the notes on those ideas and the titles above them are sent. The AI edit chat sends the current map text and your messages (up to 180 ideas). Your key stays on this computer.')}
       </p>
       <label className="block text-[12.5px]">
         <span className="mb-1 block text-muted">{t('Service')}</span>

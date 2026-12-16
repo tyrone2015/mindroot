@@ -91,6 +91,12 @@ const dict: Record<string, string> = {
   "Undo / redo": "撤销 / 重做",
   "Copy / cut / paste": "复制 / 剪切 / 粘贴",
   "Save now": "立即保存",
+  "Save a copy": "另存为",
+  "Save a copy…": "另存为…",
+  "Saved to {name}": "已保存到 {name}",
+  "Saved a copy as {name}": "已另存为副本 {name}",
+  "Could not save: {error}": "无法保存：{error}",
+  "save as choose location folder where backup copy file json": "另存为 选择 保存位置 文件夹 目录 备份 副本 文件 json",
   "This sheet": "此快捷键表",
   "F2 / double-click": "F2 / 双击",
   "Space or the ⊖ button": "空格键或 ⊖ 按钮",
@@ -100,6 +106,10 @@ const dict: Record<string, string> = {
   "Shift-drag / ⇧-click": "Shift 拖动 / ⇧ 点击",
   "Drag a node onto another": "把节点拖到另一个节点上",
   "Select two or more neighbouring siblings for a bracket": "请选择两个或更多相邻的同级节点来添加括号",
+  "The radial layout has no side to hang a summary bracket on. Use the Right tree, Left tree or org chart layout.": "放射状布局没有可以挂概括括号的一侧。请改用右向树、左向树或组织结构图布局。",
+  "In the Mind map layout the ideas next to the centre stand on both sides, so no bracket can cover these. Select neighbours on the same side, or use the Right tree layout.": "在思维导图布局下，中心旁的想法会分到两侧，括号无法覆盖它们。请选择同一侧的相邻想法，或改用右向树布局。",
+  "This layout has no one side for the summary bracket, so it wraps the middle of the map. Use the Right tree layout to see it properly.": "当前布局没有唯一的一侧来挂概括括号，括号会绕到地图中间。改用右向树布局即可正常显示。",
+  "A summary bracket hangs on one side of the ideas it covers. This layout gives it no single side, so it wraps the middle of the map; the Right tree layout shows it properly.": "概括括号挂在所覆盖想法的一侧。当前布局没有唯一的一侧，括号会绕到地图中间；改用右向树布局即可正常显示。",
   "Collapse / expand": "折叠 / 展开",
 
   // ---- commands: groups and titles ----

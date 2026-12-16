@@ -1,7 +1,7 @@
 import { produce } from 'immer'
 import { create } from 'zustand'
 import { projectDoc } from '../core/focus'
-import { computeLayout, type LayoutResult } from '../core/layout'
+import { computeLayout, summaryProblem, type LayoutResult, type SummaryProblem } from '../core/layout'
 import * as T from '../core/tree'
 import { nextProgress, effectiveProgress, setProgress } from '../core/tasks'
 import type { MapDoc } from '../core/types'
@@ -347,11 +347,29 @@ export function ungroupSelection(): boolean {
 
 /** Put a labelled bracket over the selected consecutive siblings. False when they are not consecutive siblings. */
 export function summarizeSelection(label = 'Summary'): boolean {
+  if (summaryRefusal()) return false
   let ok = false
   commit((d) => {
     ok = !!T.summarize(d, get().selection, label)
   })
   return ok
+}
+
+/** Why a summary bracket over the selection cannot be added now: not neighbouring siblings, or no side to hang it on. */
+export type SummaryRefusal = { reason: 'selection' } | { reason: 'layout'; problem: SummaryProblem }
+
+/**
+ * What stops a summary bracket over the selected ideas, or null when one can be added.
+ * The layout rule is the same one the layout code follows when it draws the bracket, so a
+ * bracket is never made where it could not hang (see `summaryProblem`).
+ */
+export function summaryRefusal(): SummaryRefusal | null {
+  const s = get()
+  if (!s.doc) return { reason: 'selection' }
+  const covered = T.coveredSiblings(s.doc, s.selection)
+  if (!covered.length) return { reason: 'selection' }
+  const problem = s.layout ? summaryProblem(s.layout, covered) : null
+  return problem ? { reason: 'layout', problem } : null
 }
 
 /** Detach the selected nodes (with their subtrees) from the tree so they float where they are. */

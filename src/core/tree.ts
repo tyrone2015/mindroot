@@ -415,18 +415,37 @@ export function setGroupLabel(doc: MapDoc, groupId: string, label: string) {
   else delete g.label
 }
 
-/** Put a bracket with a label over consecutive siblings. Null when they are not consecutive siblings. */
-export function summarize(doc: MapDoc, ids: string[], label: string): string | null {
+/**
+ * Whether these ids can take a summary bracket: children of one parent that sit next to each
+ * other. `summarize` refuses anything else, so callers can ask first (before they spend an AI
+ * request, for example).
+ */
+export function bracketable(doc: MapDoc, ids: string[]): boolean {
   const unique = [...new Set(ids)]
-  if (!unique.length || unique.some((id) => !doc.nodes[id] || id === doc.root)) return null
+  if (!unique.length || unique.some((id) => !doc.nodes[id] || id === doc.root)) return false
   const parent = doc.nodes[unique[0]].parentId
-  if (!parent || unique.some((id) => doc.nodes[id].parentId !== parent)) return null
+  if (!parent || unique.some((id) => doc.nodes[id].parentId !== parent)) return false
   const order = doc.nodes[parent].children
   const idx = unique.map((id) => order.indexOf(id)).sort((a, b) => a - b)
-  if (idx[idx.length - 1] - idx[0] !== idx.length - 1) return null
+  if (idx[0] < 0 || idx[idx.length - 1] - idx[0] !== idx.length - 1) return false
+  return true
+}
+
+/** Put a bracket with a label over consecutive siblings. Null when they are not consecutive siblings. */
+export function summarize(doc: MapDoc, ids: string[], label: string): string | null {
+  const covered = coveredSiblings(doc, ids)
+  if (!covered.length) return null
   const id = uid(8)
-  doc.summaries = [...(doc.summaries ?? []), { id, parentId: parent, from: order[idx[0]], to: order[idx[idx.length - 1]], label }]
+  doc.summaries = [...(doc.summaries ?? []), { id, parentId: doc.nodes[covered[0]].parentId!, from: covered[0], to: covered[covered.length - 1], label }]
   return id
+}
+
+/** The siblings a bracket over these ids covers, in order. Empty when they cannot take a bracket. */
+export function coveredSiblings(doc: MapDoc, ids: string[]): string[] {
+  if (!bracketable(doc, ids)) return []
+  const order = doc.nodes[doc.nodes[[...new Set(ids)][0]].parentId!].children
+  const idx = [...new Set(ids)].map((id) => order.indexOf(id)).sort((a, b) => a - b)
+  return order.slice(idx[0], idx[idx.length - 1] + 1)
 }
 
 export function removeSummary(doc: MapDoc, summaryId: string) {

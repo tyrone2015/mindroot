@@ -7,8 +7,8 @@
 **A fast, keyboard-first mind-mapping app for the desktop and the browser.**<br />
 Local-first. Your maps are plain files on your disk. Sync them with your own Git repository.
 
-[![CI](https://github.com/falhad/mindroot/actions/workflows/ci.yml/badge.svg)](https://github.com/falhad/mindroot/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/falhad/mindroot?label=download)](https://github.com/falhad/mindroot/releases/latest)
+[![CI](https://github.com/tyrone2015/mindroot/actions/workflows/ci.yml/badge.svg)](https://github.com/tyrone2015/mindroot/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/tyrone2015/mindroot?label=download)](https://github.com/tyrone2015/mindroot/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-14b8a6.svg)](LICENSE)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-14b8a6.svg)](CONTRIBUTING.md)
 
@@ -43,13 +43,16 @@ This repository is a fork of [falhad/mindroot](https://github.com/falhad/mindroo
 | **Task status labels** | Tracked tasks show **Not started / In progress / Done** based on progress. The label is off by default and can be enabled in Settings → Task labels → **Show task status labels**. Ticking Done sets 100 % and setting 100 % ticks Done. |
 | **XMind progress interop** | XMind task markers (`task-quarter`, `task-half`, `task-3quar`, `task-done`) import as progress rings, and progress rings export as XMind task markers. The new XMind export round-trips notes, links and labels. [docs/features.md](docs/features.md) |
 | **Security hardening** | The desktop and web CSP no longer allow remote images; Markdown notes drop remote image/CSS/form/SVG embedding; node image sources are restricted to validated inline images; deep outlines and sync merges are depth-bounded and reject prototype-polluting keys; relay rooms have a byte cap; regression tests cover these paths. [tests/security.test.ts](tests/security.test.ts) |
+| **Notes on hover** | Rest the pointer on a node that has notes and they show in a card beside it: Markdown rendered, scrollable and selectable, following the node while you pan and zoom. Nodes without notes show nothing. |
+| **Save where you like** | On the desktop `⌘S` also writes a re-importable `.mindroot.json` copy to a file you choose: the first save asks for the location (native dialog) and the app remembers it for the session, `⌘⇧S` asks again. The vault copy keeps autosaving, so cancelling the dialog loses nothing. [docs/features.md](docs/features.md) |
+| **AI summary of a selection** | `AI: Summarize this branch into notes` takes one selected idea or several: one answer covers every selected branch, the notes on those ideas are summarized too, and it lands in the notes of the last selected idea as one undo step. `AI: Summarize into a summary node` puts a bracket (summary node) over the selected neighbouring ideas with a short label written by the model — one undo step removes it. A bracket only exists where the layout leaves it one side to hang on (Right tree, Left tree, an org chart); in the two-sided Mind map and the Radial layout the command refuses and says which layout to use. [docs/ai.md](docs/ai.md) |
 | **Fork release pipeline and signed updates** | The release workflow publishes installers directly and builds signed Tauri updater artifacts plus `latest.json`, so installed apps check this fork's GitHub Releases and install updates after signature verification. Release notes are read from `CHANGELOG.md` and shown in the app. [docs/releasing.md](docs/releasing.md) |
 
 ![AI edit chat: ask for a launch plan, then undo and regenerate an answer](docs/screenshots/ai-edit-demo.gif)
 
 ## Download
 
-Get the installer for your system from the [latest release](https://github.com/falhad/mindroot/releases/latest).
+Get the installer for your system from the [latest release](https://github.com/tyrone2015/mindroot/releases/latest). This fork's releases carry the additions listed above; the upstream app is published at [falhad/mindroot releases](https://github.com/falhad/mindroot/releases/latest).
 
 | System | File |
 |---|---|

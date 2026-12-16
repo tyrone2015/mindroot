@@ -9,6 +9,7 @@ async function palette(page: import('@playwright/test').Page, text: string) {
 
 test('group two siblings, add a bracket, undo removes them', async ({ page }) => {
   await newMap(page, '# Root\n- A\n  - A1\n- B\n- C')
+  await palette(page, 'Layout: Right tree') // one side for the siblings, so a bracket can hang on it
   await node(page, 'B').click()
   await node(page, 'C').click({ modifiers: ['Shift'] })
   await palette(page, 'Group selected')
@@ -21,6 +22,22 @@ test('group two siblings, add a bracket, undo removes them', async ({ page }) =>
   await expect(page.locator('[data-summary]')).toHaveCount(0)
   await page.keyboard.press('Control+z')
   await expect(page.locator('[data-group]')).toHaveCount(0)
+})
+
+test('a bracket is refused, with the reason, where the two-sided mind map splits the ideas', async ({ page }) => {
+  await newMap(page, '# Root\n- A\n  - A1\n- B\n- C')
+  await node(page, 'B').click()
+  await node(page, 'C').click({ modifiers: ['Shift'] }) // B hangs left of the centre, C hangs right
+  await palette(page, 'summary bracket')
+  await expect(page.locator('[data-summary]')).toHaveCount(0)
+  await expect(page.getByText(/stand on both sides, so no bracket can cover these/)).toBeVisible()
+  await shoot(page, 'bracket-refused')
+  // the same pair on one side takes a bracket
+  await palette(page, 'Layout: Right tree')
+  await node(page, 'B').click()
+  await node(page, 'C').click({ modifiers: ['Shift'] })
+  await palette(page, 'summary bracket')
+  await expect(page.locator('[data-summary]')).toHaveCount(1)
 })
 
 test('grouping non-siblings shows a message and changes nothing', async ({ page }) => {

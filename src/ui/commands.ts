@@ -1,12 +1,15 @@
 import { THEMES } from '../core/themes'
+import { summariesWithoutSide } from '../core/layout'
 import type { BgKind, EdgeKind, FontId, LayoutKind } from '../core/types'
 import { t } from '../i18n'
 import { isTauri, modKey } from '../io/env'
 import {
   addChild, addFloatAt, addSibling, commit, cycleProgress, deleteSelection, duplicateSelection, expandToLevel, floatSelection, groupSelection, indent, outdent, redo, reorder, select,
-  selectAll, setConnectFrom, toggleFocus, startEdit, summarizeSelection, toggleCollapse, undo, ungroupSelection, useDoc, primary,
+  selectAll, setConnectFrom, summaryRefusal, summarizeSelection, toggleFocus, startEdit, toggleCollapse, undo, ungroupSelection, useDoc, primary,
+  type SummaryRefusal,
 } from '../state/doc'
 import { flushSave } from '../state/persist'
+import { saveCopyAs, saveNow } from '../state/saveTarget'
 import { startPresentation } from '../state/present'
 import { createMap, refreshLibrary, useLibrary } from '../state/library'
 import { saveAsTemplate } from '../state/templates'
@@ -46,7 +49,23 @@ export const BGS: { id: BgKind; name: string }[] = [
 
 export const setLayout = (layout: LayoutKind) => {
   commit((d) => void (d.layout = layout))
+  // a bracket hangs on one side of the ideas it covers: say so when this layout gives it none
+  const s = useDoc.getState()
+  if (s.doc && s.layout && summariesWithoutSide(s.doc, s.layout).length) {
+    toast(t('This layout has no one side for the summary bracket, so it wraps the middle of the map. Use the Right tree layout to see it properly.'))
+  }
   setTimeout(fitCurrent, 30)
+}
+/**
+ * Say why a bracket was not added. A bracket hangs on one side of the ideas it covers, so when
+ * the layout leaves it no side the message names the layout that does (the same rule the layout
+ * uses, see summaryProblem).
+ */
+export function summaryRefusedToast(refusal: SummaryRefusal) {
+  if (refusal.reason === 'selection') return toast(t('Select two or more neighbouring siblings for a bracket'))
+  toast(t(refusal.problem === 'radial'
+    ? 'The radial layout has no side to hang a summary bracket on. Use the Right tree, Left tree or org chart layout.'
+    : 'In the Mind map layout the ideas next to the centre stand on both sides, so no bracket can cover these. Select neighbours on the same side, or use the Right tree layout.'))
 }
 export const setEdge = (edge: EdgeKind) => commit((d) => void (d.edge = edge))
 export const setMapTheme = (id: string) => commit((d) => { d.themeId = id; delete d.customTheme })
@@ -133,7 +152,9 @@ export function buildCommands(): Command[] {
       if (!ungroupSelection()) toast(t('The selection is not in a group'))
     }),
     c('Arrange', 'summary', 'Add summary bracket over selected siblings', () => {
-      if (!summarizeSelection()) toast(t('Select two or more neighbouring siblings for a bracket'))
+      const refusal = summaryRefusal()
+      if (refusal) summaryRefusedToast(refusal)
+      else if (!summarizeSelection()) toast(t('Select two or more neighbouring siblings for a bracket'))
     }),
     c('Arrange', 'float', 'Make selection a floating branch', () => {
       if (!floatSelection()) toast(t('Select a node that is not the central idea'))
@@ -159,6 +180,11 @@ export function buildCommands(): Command[] {
     c('Map', 'dir-rtl', 'Direction: right to left (mirror the map)', () => setDirection('rtl')),
     c('Map', 'dir-ltr', 'Direction: left to right', () => setDirection('ltr')),
     c('Map', 'search', 'Find in map', () => ui.setSearch(true), `${modKey} F`),
+    c('Map', 'save-now', 'Save now', () => void saveNow(), `${modKey} S`),
+    {
+      ...c('Map', 'save-copy', 'Save a copy…', () => void saveCopyAs(), `${modKey} ⇧ S`),
+      keywords: t('save as choose location folder where backup copy file json'),
+    },
     c('Map', 'export', 'Export…', () => ui.setExport(true), `${modKey} E`),
     c('Map', 'history', 'History of this map…', () => ui.setHistory(true)),
     c('Map', 'compare', 'Compare with another map…', () => { if (!useLibrary.getState().loaded) void refreshLibrary(); ui.setComparePicker(true) }),

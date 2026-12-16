@@ -315,6 +315,30 @@ kbd {
   white-space: pre;
   pointer-events: none;
 }
+/* The hover card with a node's notes. It is drawn outside `.world`, so it is never scaled. */
+.note-tip {
+  position: absolute;
+  z-index: 20; /* over the nodes, under the toolbars (z-30) and dialogs (z-50) */
+  box-sizing: border-box;
+  max-width: 320px;
+  max-height: 260px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-solid);
+  box-shadow: var(--shadow-md);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: start;
+  cursor: auto;
+  pointer-events: auto;
+  user-select: text;
+  -webkit-user-select: text;
+  animation: rise 0.12s ease-out;
+}
 .node-edit {
   display: block;
   width: 100%;

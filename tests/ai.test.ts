@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { branchOutline, expandMessages, generateMessages, MAX_SOURCE_CHARS } from '../src/plugins/builtin/ai/prompts'
+import { branchOutline, expandMessages, generateMessages, MAX_SOURCE_CHARS, selectedRoots, SUMMARY_LABEL_CHARS, summarizeMessages, summarizeSelectionMessages, summaryLabel, summaryNodeMessages } from '../src/plugins/builtin/ai/prompts'
 import { buildRequest, chat, MAP_MAX_TOKENS, MAX_MAP_IDEAS, parseAiJson, parseItems, parseResponse, parseTree, type AiConfig } from '../src/plugins/builtin/ai/client'
 import { docFromOutline, parseOutline } from '../src/core/outline'
 import type { MapDoc } from '../src/core/types'
@@ -147,6 +147,102 @@ describe('AI prompts', () => {
     expect(sys).toMatch(/JSON/)
     expect(sys).toMatch(/same language/i)
   })
+
+  // # Root > Alpha (note) > A1 | Beta > B1 (note) | Gamma > G1
+  const tree = () =>
+    docFromOutline(parseOutline(['# Root', '- Alpha', '  > Alpha note', '  - A1', '- Beta', '  - B1', '    > B1 note', '- Gamma', '  - G1'].join('\n')))
+
+  it('selectedRoots drops ideas inside another selected idea, repeats and unknown ids, in document order', () => {
+    const d = tree()
+    expect(selectedRoots(d, [id(d, 'Alpha'), id(d, 'A1')])).toEqual([id(d, 'Alpha')]) // A1 is already part of Alpha
+    expect(selectedRoots(d, [id(d, 'G1'), id(d, 'Alpha')])).toEqual([id(d, 'Alpha'), id(d, 'G1')]) // document order, not selection order
+    expect(selectedRoots(d, [id(d, 'Beta'), id(d, 'Beta')])).toEqual([id(d, 'Beta')])
+    expect(selectedRoots(d, ['no such idea', id(d, 'Beta')])).toEqual([id(d, 'Beta')])
+    expect(selectedRoots(d, ['no such idea'])).toEqual([])
+  })
+
+  it('one selected idea: summarizeMessages sends the path, the branch outline and its notes', () => {
+    const d = tree()
+    const [sys, user] = summarizeMessages(d, id(d, 'Beta'))
+    expect(sys.content).toMatch(/the selected idea and everything under it/)
+    expect(sys.content).not.toMatch(/selected ideas/)
+    expect(user.content).toContain('Path from the central idea: Root')
+    expect(user.content).toContain('- Beta')
+    expect(user.content).toContain('  - B1')
+    expect(user.content).toContain('notes: B1 note') // the notes are part of what is summarized
+    expect(user.content).not.toContain('Alpha')
+  })
+
+  it('several selected ideas: each branch and its notes are sent, and nothing that was not selected', () => {
+    const d = tree()
+    const [sys, user] = summarizeSelectionMessages(d, [id(d, 'Alpha'), id(d, 'Beta')])
+    expect(sys.content).toMatch(/the selected ideas and everything under them/)
+    expect(sys.content).toMatch(/JSON/)
+    expect(sys.content).toMatch(/same language/i)
+    expect(user.content).toContain('### Alpha')
+    expect(user.content).toContain('Path from the central idea: Root')
+    expect(user.content).toContain('  - A1')
+    expect(user.content).toContain('  - B1')
+    expect(user.content).toContain('notes: Alpha note')
+    expect(user.content).toContain('notes: B1 note')
+    expect(user.content).not.toContain('Gamma')
+    expect(user.content).not.toContain('G1')
+  })
+
+  it('several selected ideas: the 200 idea limit is shared by all branches and the cut is reported', () => {
+    const lines = ['# Big', '- First']
+    for (let i = 0; i < 150; i++) lines.push(`  - f${i}`)
+    lines.push('- Second')
+    for (let i = 0; i < 150; i++) lines.push(`  - s${i}`)
+    const d = docFromOutline(parseOutline(lines.join('\n')))
+    const user = summarizeSelectionMessages(d, [id(d, 'First'), id(d, 'Second')])[1].content
+    expect(user.split('\n').filter((l) => l.trim().startsWith('- '))).toHaveLength(200)
+    expect(user).toMatch(/more ideas not shown/)
+  })
+
+  it('several selected ideas: at most 20 notes are sent and each one is cut short', () => {
+    const lines = ['# Root', '- Left']
+    for (let i = 0; i < 15; i++) lines.push(`  - left ${i}`)
+    lines.push('- Right')
+    for (let i = 0; i < 15; i++) lines.push(`  - right ${i}`)
+    const d = docFromOutline(parseOutline(lines.join('\n')))
+    for (const n of Object.values(d.nodes)) n.notes = `${n.text} ${'x'.repeat(400)}`
+    const user = summarizeSelectionMessages(d, [id(d, 'Left'), id(d, 'Right')])[1].content
+    const noteLines = user.split('\n').filter((l) => l.trim().startsWith('notes:'))
+    expect(noteLines).toHaveLength(20)
+    expect(noteLines.every((l) => l.trim().length <= 247)).toBe(true) // 'notes: ' + 240 characters
+  })
+
+  it('the summary node prompt asks for one short line over the same selected branches and notes', () => {
+    const d = docFromOutline(parseOutline('# Root\n- Alpha\n  - A1\n  - A2\n- Beta\n  - B1'))
+    for (const n of Object.values(d.nodes)) if (n.notes === undefined) n.notes = `${n.text} note`
+    const [sys, user] = summaryNodeMessages(d, [id(d, 'Alpha'), id(d, 'Beta')])
+    expect(sys.content).toContain(`at most ${SUMMARY_LABEL_CHARS} characters`)
+    expect(sys.content).toMatch(/one line/i)
+    expect(sys.content).toMatch(/no Markdown/i)
+    expect(sys.content).toMatch(/the selected ideas and everything under them/)
+    expect(user.content).toMatch(/selected ideas and what is under them/)
+    expect(user.content).toContain('- A1')
+    expect(user.content).toContain('- B1')
+    expect(user.content).toContain('notes: A1 note')
+    // one idea gets the single wording, its path and only its own branch
+    const [sys1, user1] = summaryNodeMessages(d, [id(d, 'Beta')])
+    expect(sys1.content).toMatch(/the selected idea and everything under it\b/)
+    expect(user1.content).toContain('Path from the central idea: Root')
+    expect(user1.content).toContain('- B1')
+    expect(user1.content).not.toContain('A1')
+  })
+
+  it('summaryLabel makes the answer fit a bracket label: one line, no marks, no quotes, no stop, clipped', () => {
+    expect(summaryLabel('  ## Both branches\n summed up!  ')).toBe('Both branches summed up')
+    expect(summaryLabel('“Alpha and Beta”.')).toBe('Alpha and Beta')
+    expect(summaryLabel('**Alpha** and _Beta_')).toBe('Alpha and Beta')
+    expect(summaryLabel('Planning and research of the launch')).toBe('Planning and research') // cut at a word gap
+    expect(summaryLabel('Planning and research of the launch').length).toBeLessThanOrEqual(SUMMARY_LABEL_CHARS)
+    expect(summaryLabel('一'.repeat(30))).toBe('一'.repeat(SUMMARY_LABEL_CHARS)) // CJK has no gaps: cut as is
+    expect(summaryLabel('  *  \n ')).toBe('') // nothing usable is left
+    expect(summaryLabel('')).toBe('')
+  })
 })
 
 describe('AI plugin in the app', async () => {
@@ -246,6 +342,130 @@ describe('AI plugin in the app', async () => {
     expect(kids.map((k) => k.text)).toEqual(['Missing 1', 'Missing 2'])
     expect(kids.every((k) => k.tags?.includes('ai-gap'))).toBe(true)
     expect(T.orderedIds(doc)).toHaveLength(5)
+  })
+
+  it('Summarize with two ideas selected sends one request, writes the notes of the last one, as one undo step', async () => {
+    const f = reply('{"text":"Both branches in one summary."}')
+    const { d, topic, run } = await setup(f)
+    const other = Object.values(d.nodes).find((n) => n.text === 'Other')!.id
+    store.commit((x) => {
+      T.addChild(x, topic, 'Topic child')
+      T.addChild(x, other, 'Other child')
+    })
+    store.select([topic, other])
+    const before = store.useDoc.getState().past.length
+    run('summarize')
+    await settle()
+    const s = store.useDoc.getState()
+    expect(f).toHaveBeenCalledTimes(1)
+    const body = String((f.mock.calls[0] as unknown as [string, RequestInit])[1].body)
+    expect(body).toContain('Topic child')
+    expect(body).toContain('Other child')
+    expect(body).toMatch(/selected ideas and everything under them/)
+    expect(s.doc!.nodes[other].notes).toBe('Both branches in one summary.')
+    expect(s.doc!.nodes[other].notesFmt).toBe('md')
+    expect(s.doc!.nodes[topic].notes).toBeUndefined()
+    expect(s.past.length).toBe(before + 1)
+  })
+
+  it('Summary node: neighbouring selected ideas get a bracket with the model’s label, as one undo step', async () => {
+    const f = reply('{"text":"**Topic and Other** together."}')
+    const { d, topic, run } = await setup(f)
+    const other = Object.values(d.nodes).find((n) => n.text === 'Other')!.id
+    store.commit((x) => void (x.layout = 'right')) // a tree layout keeps the two ideas on one side
+    store.select([topic, other])
+    const before = store.useDoc.getState().past.length
+    run('bracket')
+    await settle()
+    const s = store.useDoc.getState()
+    expect(f).toHaveBeenCalledTimes(1)
+    const body = String((f.mock.calls[0] as unknown as [string, RequestInit])[1].body)
+    expect(body).toContain(`at most ${SUMMARY_LABEL_CHARS} characters`)
+    expect(body).toMatch(/selected ideas and everything under them/)
+    // the label is drawn on one line beside the bracket, so the marks and the stop are dropped
+    expect(s.doc!.summaries).toHaveLength(1)
+    expect(s.doc!.summaries![0]).toMatchObject({ parentId: s.doc!.root, from: topic, to: other, label: 'Topic and Other together' })
+    expect(s.doc!.nodes[topic].notes).toBeUndefined() // this command adds a node, it does not touch notes
+    expect(s.past.length).toBe(before + 1)
+    store.undo()
+    expect(store.useDoc.getState().doc!.summaries).toBeUndefined()
+  })
+
+  it('Summary node: one selected idea gets a bracket over just that idea', async () => {
+    const f = reply('{"text":"Everything about Topic"}')
+    const { topic, run } = await setup(f)
+    run('bracket')
+    await settle()
+    const s = store.useDoc.getState()
+    expect(f).toHaveBeenCalledTimes(1)
+    expect(String((f.mock.calls[0] as unknown as [string, RequestInit])[1].body)).toMatch(/selected idea and everything under it\b/)
+    expect(s.doc!.summaries).toHaveLength(1)
+    expect(s.doc!.summaries![0]).toMatchObject({ from: topic, to: topic, label: 'Everything about Topic' })
+  })
+
+  it('Summary node: ideas the mind map puts on both sides of the centre are refused, with the reason said', async () => {
+    const f = reply('{"text":"should not be used"}')
+    const { d, topic, run } = await setup(f)
+    const other = Object.values(d.nodes).find((n) => n.text === 'Other')!.id
+    const { useUi } = await import('../src/state/ui')
+    const before = store.useDoc.getState().past.length
+    store.select([topic, other]) // doc.layout is the two-sided mind map: Topic right, Other left
+    run('bracket')
+    await settle()
+    expect(f).not.toHaveBeenCalled()
+    expect(store.useDoc.getState().doc!.summaries).toBeUndefined()
+    expect(store.useDoc.getState().past.length).toBe(before)
+    expect(useUi.getState().toasts.map((x) => x.text)).toContain(
+      'In the Mind map layout the ideas next to the centre stand on both sides, so no bracket can cover these. Select neighbours on the same side, or use the Right tree layout.',
+    )
+    // the same selection in a tree layout is asked for
+    store.commit((x) => void (x.layout = 'right'))
+    run('bracket')
+    await settle()
+    expect(f).toHaveBeenCalledTimes(1)
+    expect(store.useDoc.getState().doc!.summaries).toHaveLength(1)
+  })
+
+  it('Summary node: the radial layout has no side to hang a bracket on, so nothing is sent', async () => {
+    const f = reply('{"text":"should not be used"}')
+    const { d, topic, run } = await setup(f)
+    const other = Object.values(d.nodes).find((n) => n.text === 'Other')!.id
+    const { useUi } = await import('../src/state/ui')
+    store.commit((x) => void (x.layout = 'radial'))
+    store.select([topic, other])
+    run('bracket')
+    await settle()
+    expect(f).not.toHaveBeenCalled()
+    expect(store.useDoc.getState().doc!.summaries).toBeUndefined()
+    expect(useUi.getState().toasts.map((x) => x.text)).toContain(
+      'The radial layout has no side to hang a summary bracket on. Use the Right tree, Left tree or org chart layout.',
+    )
+  })
+
+  it('Summary node: a selection that is not neighbouring siblings is refused before anything is sent', async () => {
+    const f = reply('{"text":"should not be used"}')
+    const { d, topic, run } = await setup(f)
+    const other = Object.values(d.nodes).find((n) => n.text === 'Other')!.id
+    const { useUi } = await import('../src/state/ui')
+    store.commit((x) => void T.addChild(x, d.root, 'Third')) // Topic, Other, Third: Topic and Third are not neighbours
+    const third = Object.values(store.useDoc.getState().doc!.nodes).find((n) => n.text === 'Third')!.id
+    const before = store.useDoc.getState().past.length
+    store.select([topic, third])
+    run('bracket')
+    await settle()
+    expect(f).not.toHaveBeenCalled()
+    expect(store.useDoc.getState().doc!.summaries).toBeUndefined()
+    expect(store.useDoc.getState().past.length).toBe(before)
+    expect(useUi.getState().toasts.map((x) => x.text)).toContain('Select two or more neighbouring siblings for a bracket')
+
+    // a parent together with one of its own children is refused too (they are not siblings)
+    store.commit((x) => void T.addChild(x, other, 'Other child'))
+    const kid = Object.values(store.useDoc.getState().doc!.nodes).find((n) => n.text === 'Other child')!.id
+    store.select([other, kid])
+    run('bracket')
+    await settle()
+    expect(f).not.toHaveBeenCalled()
+    expect(store.useDoc.getState().doc!.summaries).toBeUndefined()
   })
 
   it('if the map is closed or the node is deleted while the model is thinking, the answer is dropped', async () => {

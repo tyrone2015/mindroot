@@ -85,10 +85,25 @@ fn every_command_works_the_way_the_frontend_calls_it() {
     let out = home.join("export me.bin");
     assert!(call(&w, "save_bytes", InvokeBody::Raw(vec![7, 7]), &[("path", &out.to_string_lossy().replace(' ', "%20"))]).is_err());
     let token = app.state::<mindroot_lib::SaveTokens>().allow(&out);
-    call(&w, "save_bytes", InvokeBody::Raw(vec![7, 7]), &[("token", &token)]).unwrap();
+    // a plain write gets no new token back
+    match call(&w, "save_bytes", InvokeBody::Raw(vec![7, 7]), &[("token", &token)]).unwrap() {
+        InvokeResponseBody::Json(s) => assert_eq!(s, "null"),
+        other => panic!("expected no renewed token, got {other:?}"),
+    }
     assert_eq!(std::fs::read(&out).unwrap(), vec![7, 7]);
     // a token is good for one write only
     assert!(call(&w, "save_bytes", InvokeBody::Raw(vec![8]), &[("token", &token)]).is_err());
+
+    // an explicit save target (⌘S, src/state/saveTarget.ts): `renew` hands back a token for the
+    // same path, so the file the user picked can be written again without another dialog
+    let grant = app.state::<mindroot_lib::SaveTokens>().allow(&out);
+    let renewed = match call(&w, "save_bytes", InvokeBody::Raw(vec![9]), &[("token", &grant), ("renew", "1")]).unwrap() {
+        InvokeResponseBody::Json(s) => serde_json::from_str::<Value>(&s).unwrap().as_str().unwrap().to_string(),
+        other => panic!("expected a renewed token, got {other:?}"),
+    };
+    assert_ne!(renewed, grant);
+    call(&w, "save_bytes", InvokeBody::Raw(vec![10]), &[("token", &renewed)]).unwrap();
+    assert_eq!(std::fs::read(&out).unwrap(), vec![10]);
 
     // user templates   (src/io/storage.ts)
     assert_eq!(json_call(&w, "template_list", json!({})), json!([]));

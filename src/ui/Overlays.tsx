@@ -313,7 +313,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
   ]],
   ['Everywhere', [
     ['Command palette', `${modKey} K`], ['Find', `${modKey} F`], ['Undo / redo', `${modKey} Z / ${modKey} ⇧ Z`], ['Copy / cut / paste', `${modKey} C X V`],
-    ['Export', `${modKey} E`], ['Side panel', `${modKey} I`], ['Save now', `${modKey} S`], ['This sheet', '?'],
+    ['Export', `${modKey} E`], ['Side panel', `${modKey} I`], ['Save now', `${modKey} S`], ['Save a copy', `${modKey} ⇧ S`], ['This sheet', '?'],
   ]],
 ]
 

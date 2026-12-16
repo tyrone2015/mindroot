@@ -6,6 +6,36 @@ Each release section is used as the GitHub release body and as the `notes` field
 updater manifest (`latest.json`), so users see the same notes under **Settings → Updates**.
 Add a section here before pushing a release tag; the release workflow stops if the section is missing.
 
+## [0.3.4] - 2026-12-16
+
+### Added
+
+- **Save where you like.** On the desktop, `⌘S` now also writes a full-fidelity `.mindroot.json`
+  copy (the "Mindroot file" export, re-importable) to a file you pick: the first save of a map
+  opens the native save dialog, and the app remembers that file for the session so the next `⌘S`
+  writes there without asking. `⌘⇧S` (⌘K → "Save a copy…") asks for a location every time. The map
+  still autosaves into the vault, so cancelling the dialog loses nothing; the backend keeps the
+  chosen path and hands the web view single-use write grants only. In the web version `⌘S` keeps
+  its quick save and `⌘⇧S` downloads the copy.
+- **Notes on hover.** Resting the pointer on a node that has notes shows them in a card next to
+  the node (Markdown rendered, scrollable and selectable). Nodes without notes show nothing; the
+  card follows the node while panning and zooming, and the small notes badge no longer pops a
+  second native tooltip.
+- **AI summary of a selection.** `AI: Summarize this branch into notes` now takes every selected
+  idea (shift-click / shift-drag): one answer covers all their branches, the notes on those ideas
+  are sent with their text and belong to what is summarized, and the result lands in the notes of
+  the last selected idea as a single undo step. Selecting one idea works as before.
+- **AI summary node.** New command `AI: Summarize into a summary node`: select neighbouring ideas
+  and a bracket (summary node) with a short label written by the model appears over them, like the
+  Arrange → Bracket command but with the words filled in. One undo step removes it.
+- **Summary brackets need a side to hang on.** A bracket covers neighbouring siblings on one side
+  of the map, so a bracket is no longer made where the layout leaves it no side: the two-sided
+  Mind map layout splits the children of the centre, and the Radial layout has no sides. The
+  command palette, the Bracket button in the side panel and the AI command all refuse with a
+  message that names the layout that works (Right tree, Left tree, an org chart); nothing is
+  created and the AI sends no request. Switching to such a layout afterwards says that an existing
+  bracket will wrap the middle of the map.
+
 ## [0.3.3] - 2026-12-16
 
 ### Added

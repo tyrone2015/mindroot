@@ -6,35 +6,70 @@ export interface SaveOptions {
   label: string
 }
 
-/** Save bytes/text to a user-chosen location. Resolves false if the user cancelled. */
-export async function saveFile(data: string | Uint8Array | Blob, opts: SaveOptions): Promise<boolean> {
-  const bytes =
-    typeof data === 'string' ? new TextEncoder().encode(data) : data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data
+/**
+ * A place the user chose to save to. On the desktop `token` is the single-use write grant for the
+ * chosen path (the path itself never reaches the web view); the browser build downloads the file
+ * instead, so it has no token and `name` is only the suggested file name.
+ */
+export interface SaveTarget {
+  name: string
+  token: string | null
+}
+
+async function toBytes(data: string | Uint8Array | Blob): Promise<Uint8Array> {
+  return typeof data === 'string' ? new TextEncoder().encode(data) : data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data
+}
+
+/**
+ * Ask the user where to save. Desktop: the native save dialog gives a one-time write grant for the
+ * chosen file. Browser: the download is the dialog, so the target is the default name.
+ */
+export async function pickSaveTarget(opts: SaveOptions): Promise<SaveTarget | null> {
+  if (!isTauri) return { name: opts.defaultName, token: null }
+  // The Rust side opens the native save dialog and returns a one-time token for the chosen path.
+  // A path can no longer be sent from the web view, so a script (or plugin) cannot write
+  // anywhere it likes. Only the file's name comes back, for the "Saved to …" message.
+  const { invoke } = await import('@tauri-apps/api/core')
+  const grant = await invoke<{ token: string; name: string } | null>('pick_save_path', {
+    defaultName: opts.defaultName,
+    label: opts.label,
+    extensions: opts.extensions,
+  })
+  return grant ? { name: grant.name, token: grant.token } : null
+}
+
+/**
+ * Write to a target from `pickSaveTarget`. Returns the target to use for the next write: the
+ * desktop build asks for a fresh grant for the same file (`renew`), so an explicit save again
+ * (⌘S) writes there without another dialog. The old grant is spent either way.
+ */
+export async function writeToTarget(target: SaveTarget, data: string | Uint8Array | Blob): Promise<SaveTarget> {
+  const bytes = await toBytes(data)
 
   if (isTauri) {
-    // The Rust side opens the native save dialog and returns a one-time token for the chosen path.
-    // A path can no longer be sent from the web view, so a script (or plugin) cannot write
-    // anywhere it likes.
+    if (!target.token) throw new Error('No file was chosen')
     const { invoke } = await import('@tauri-apps/api/core')
-    const token = await invoke<string | null>('pick_save_path', {
-      defaultName: opts.defaultName,
-      label: opts.label,
-      extensions: opts.extensions,
-    })
-    if (!token) return false
-    await invoke('save_bytes', bytes, { headers: { token } })
-    return true
+    const token = await invoke<string | null>('save_bytes', bytes, { headers: { token: target.token, renew: '1' } })
+    return { name: target.name, token: token ?? null }
   }
 
   const blob = new Blob([bytes as BlobPart])
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = opts.defaultName
+  a.download = target.name
   document.body.appendChild(a)
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  return target
+}
+
+/** Save bytes/text to a user-chosen location. Resolves false if the user cancelled. */
+export async function saveFile(data: string | Uint8Array | Blob, opts: SaveOptions): Promise<boolean> {
+  const target = await pickSaveTarget(opts)
+  if (!target) return false
+  await writeToTarget(target, data)
   return true
 }
 
